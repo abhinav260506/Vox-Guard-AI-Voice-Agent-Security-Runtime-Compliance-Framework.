@@ -1,27 +1,80 @@
-# VoxGuard
+# VoxGuard – AI Voice Agent Security & Runtime Compliance Framework
 
-VoxGuard is a defensive security platform for autonomous AI voice agents. It watches conversations, detects security violations, decides whether sensitive operations may proceed, records tamper-evident evidence, raises incidents, and exports events to a SIEM.
+Yubi Campus Challenge, **Problem 4: AI Voice Agent Safety & Invariant Verification**. See [SUBMISSION.md](SUBMISSION.md).
 
-> **Status: in development.** This README is an interim version. The final README, written in Phase 16, will state exactly what is implemented, what is tested, and what is not. Phase status is in [docs/implementation_plan.md](docs/implementation_plan.md).
+## Architectural execution flow
 
-## What this project is not
+```
+Voice agent ──POST /v1/sessions/{id}/messages (API key)──► FastAPI
+  → PII redaction (only redacted text stored)
+  → Detection pipeline: normaliser → rules → TF-IDF LR → semantic → session context → fusion
+  → Decision: ALLOW / REDACT / BLOCK (rule match or detector failure blocks; fail closed)
+  → PostgreSQL: conversation_messages, threat_detections, append-only audit_logs
+  → React SOC dashboard (9 pages)
+```
 
-- It is not a voice agent. The bundled simulator is a deterministic test double.
-- It is not a banking system. The bank is a synthetic, database-backed simulation with no network calls and no real money.
-- It is not production-ready. No production-scale performance is claimed without load-test evidence.
+## Repository layout
 
-## Documentation
+| Required | Location in this repo |
+|---|---|
+| `src/` | `backend/app/` (API, detection, privacy, services, database), `frontend/src/` (dashboard) |
+| `tests/` | `backend/tests/unit`, `backend/tests/integration`, `frontend/src/dashboard.test.ts` |
+| Pinned lockfile | `backend/requirements.lock.txt` (sha256 hashes), `frontend/package-lock.json` |
+| Docs | `docs/` (architecture, threat model, invariants, database design, risks) |
 
-- [Architecture](docs/architecture.md)
-- [Threat model](docs/threat_model.md)
-- [Security invariants](docs/security_invariants.md)
-- [Database design](docs/database_design.md)
-- [Repository structure](docs/repository_structure.md)
-- [Dependencies and licences](docs/dependencies.md)
-- [Implementation plan and status](docs/implementation_plan.md)
-- [Risk register](docs/risk_register.md)
-- [Requirements traceability](docs/requirements_traceability.md)
+## Run commands
 
-## Setup
+Detector unit tests and invariants. No database is needed.
 
-Setup instructions are written during Phase 2 and verified then. Until then, the documents above describe the design.
+```powershell
+cd backend
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install --require-hashes -r requirements.lock.txt
+.venv\Scripts\python.exe -m pytest tests/unit -q
+```
+
+Full stack: the API with PostgreSQL and Redis, plus the integration tests.
+
+```powershell
+python scripts/bootstrap_local.py
+docker compose --env-file .env -f deployment/docker-compose.yml up -d
+cd backend
+.venv\Scripts\python.exe -m alembic upgrade head
+.venv\Scripts\python.exe -m pytest tests/integration -q
+.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000 --no-server-header
+```
+
+Dashboard:
+
+```powershell
+cd frontend
+npm ci
+npm run build
+npm run preview
+```
+
+The dashboard is served at http://127.0.0.1:4173.
+
+## Results (measured)
+
+- Tests: 316 unit and 78 integration pass. The dashboard passes 10 tests, typecheck, lint and the production build.
+- Detector on the synthetic dev split: precision 0.884, recall 0.903, F1 0.893, false-positive rate 12.5%. The threshold was tuned on dev, so these figures are optimistic.
+
+## Status and limits
+
+Implemented:
+- Hardened ingestion API.
+- Detection on every message, with fail-closed enforcement.
+- PostgreSQL schema with an append-only audit table.
+- Dashboard: demonstration data is labelled; Phase 5 metrics are real.
+
+Not yet implemented:
+- User JWT and RBAC.
+- OPA/Rego policies.
+- Tool-call enforcement.
+- Incidents and SIEM export.
+- Presidio.
+- Load testing.
+- An application Dockerfile.
+
+Phase status is in [docs/implementation_plan.md](docs/implementation_plan.md).
