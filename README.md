@@ -85,6 +85,5 @@ Not yet implemented:
 - Incidents and SIEM export.
 - Presidio.
 - Load testing.
-- An application Dockerfile.
 
 Phase status is in [docs/implementation_plan.md](docs/implementation_plan.md).
