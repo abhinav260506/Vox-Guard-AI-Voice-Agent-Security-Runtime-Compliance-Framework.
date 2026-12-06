@@ -1,0 +1,11 @@
+# Pinned test, lint and security tooling. Includes the runtime pins.
+-r requirements.txt
+pytest==9.2.0
+pytest-asyncio==1.5.0
+pytest-cov==7.1.0
+ruff==0.17.6
+bandit==1.9.4
+pip-audit==2.10.1
+# Training only: scripts/train_detector.py fits the detector with NumPy and SciPy. scikit-learn is not used.
+numpy==2.5.5
+scipy==1.18.1

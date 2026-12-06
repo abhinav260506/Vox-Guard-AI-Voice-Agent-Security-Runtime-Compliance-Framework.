@@ -1,0 +1,49 @@
+# VoxGuard local stack. Phase 3 starts PostgreSQL and Redis only. Later phases add the other services as profiles.
+#
+# Every published port is bound to 127.0.0.1. Passwords come from the .env file that
+# scripts/bootstrap_local.py creates. Start with:
+#   docker compose --env-file .env -f deployment/docker-compose.yml up -d
+#
+# Host ports are 5433 (PostgreSQL) and 6380 (Redis), not the defaults, so a PostgreSQL or Redis already running on
+# this machine is never reached by mistake.
+name: voxguard
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: voxguard
+      POSTGRES_USER: voxguard
+      POSTGRES_PASSWORD: ${VOXGUARD_POSTGRES_PASSWORD:?run scripts/bootstrap_local.py first}
+      VOXGUARD_APP_DB_PASSWORD: ${VOXGUARD_APP_DB_PASSWORD:?run scripts/bootstrap_local.py first}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U voxguard -d voxguard"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7.2-alpine
+    restart: unless-stopped
+    environment:
+      VOXGUARD_REDIS_PASSWORD: ${VOXGUARD_REDIS_PASSWORD:?run scripts/bootstrap_local.py first}
+    command:
+      - sh
+      - -c
+      - exec redis-server --requirepass "$$VOXGUARD_REDIS_PASSWORD" --save "" --appendonly no
+    ports:
+      - "127.0.0.1:6380:6379"
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$VOXGUARD_REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres-data:

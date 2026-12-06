@@ -1,0 +1,32 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --tip-bg: #ffffff;
+  --tip-fg: #0f172a;
+  --tip-border: #cbd5e1;
+  color-scheme: light;
+}
+
+.dark {
+  --tip-bg: #0f172a;
+  --tip-fg: #e2e8f0;
+  --tip-border: #334155;
+  color-scheme: dark;
+}
+
+.dark body {
+  background-image:
+    radial-gradient(60rem 30rem at 85% -10%, rgba(14, 165, 233, 0.12), transparent 60%),
+    radial-gradient(40rem 25rem at 0% 110%, rgba(16, 185, 129, 0.08), transparent 60%),
+    linear-gradient(rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
+  background-size: auto, auto, 32px 32px, 32px 32px;
+  background-attachment: fixed;
+}
+
+:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}

@@ -1,0 +1,33 @@
+# Python
+backend/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# Secrets and local state (never commit)
+.env
+.env.*
+!.env.example
+local/
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Generated outputs
+reports/
+backend/var/
+
+# Editors and operating system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
