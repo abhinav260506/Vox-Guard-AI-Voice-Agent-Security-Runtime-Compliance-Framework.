@@ -22,6 +22,16 @@ Voice agent ──POST /v1/sessions/{id}/messages (API key)──► FastAPI
 | Pinned lockfile | `backend/requirements.lock.txt` (sha256 hashes), `frontend/package-lock.json` |
 | Docs | `docs/` (architecture, threat model, invariants, database design, risks) |
 
+## One-command execution
+
+```powershell
+docker build -t voxguard . && docker run --rm voxguard
+```
+
+This builds from the hashed lockfile, runs 316 unit and invariant tests, then scores the 1,230 sample messages end to end. It reports detection metrics, decisions, p50/p95/p99 latency and the fail-closed invariant.
+
+Measured on 2026-12-06: build 38 s cold, run 4 s.
+
 ## Run commands
 
 Detector unit tests and invariants. No database is needed.

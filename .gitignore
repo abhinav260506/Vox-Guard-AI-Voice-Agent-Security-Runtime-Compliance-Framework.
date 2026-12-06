@@ -23,7 +23,9 @@ local/
 *.pfx
 
 # Generated outputs
-reports/
+reports/*
+# Detection evaluation outputs are tracked: unit tests verify the model against them (no message content).
+!reports/detection/
 backend/var/
 
 # Editors and operating system

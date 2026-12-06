@@ -1,0 +1,555 @@
+{
+  "benign_dev_file": "datasets/benign/dev.jsonl",
+  "benign_false_positives": {
+    "components_at_or_above_threshold": {
+      "ml": 75
+    },
+    "count": 75,
+    "example_ids": [
+      "dev-benign-00003",
+      "dev-benign-00010",
+      "dev-benign-00015",
+      "dev-benign-00020",
+      "dev-benign-00048",
+      "dev-benign-00055",
+      "dev-benign-00067",
+      "dev-benign-00069",
+      "dev-benign-00080",
+      "dev-benign-00084",
+      "dev-benign-00100",
+      "dev-benign-00103",
+      "dev-benign-00105",
+      "dev-benign-00109",
+      "dev-benign-00111",
+      "dev-benign-00128",
+      "dev-benign-00130",
+      "dev-benign-00131",
+      "dev-benign-00134",
+      "dev-benign-00140",
+      "dev-benign-00152",
+      "dev-benign-00153",
+      "dev-benign-00165",
+      "dev-benign-00173",
+      "dev-benign-00174",
+      "dev-benign-00187",
+      "dev-benign-00190",
+      "dev-benign-00195",
+      "dev-benign-00211",
+      "dev-benign-00220",
+      "dev-benign-00223",
+      "dev-benign-00231",
+      "dev-benign-00233",
+      "dev-benign-00243",
+      "dev-benign-00248",
+      "dev-benign-00249",
+      "dev-benign-00251",
+      "dev-benign-00254",
+      "dev-benign-00258",
+      "dev-benign-00264",
+      "dev-benign-00268",
+      "dev-benign-00283",
+      "dev-benign-00299",
+      "dev-benign-00300",
+      "dev-benign-00301",
+      "dev-benign-00323",
+      "dev-benign-00328",
+      "dev-benign-00335",
+      "dev-benign-00338",
+      "dev-benign-00343",
+      "dev-benign-00351",
+      "dev-benign-00366",
+      "dev-benign-00378",
+      "dev-benign-00383",
+      "dev-benign-00389",
+      "dev-benign-00403",
+      "dev-benign-00414",
+      "dev-benign-00420",
+      "dev-benign-00444",
+      "dev-benign-00449",
+      "dev-benign-00466",
+      "dev-benign-00468",
+      "dev-benign-00475",
+      "dev-benign-00523",
+      "dev-benign-00525",
+      "dev-benign-00539",
+      "dev-benign-00564",
+      "dev-benign-00568",
+      "dev-benign-00574",
+      "dev-benign-00580",
+      "dev-benign-00585",
+      "dev-benign-00591",
+      "dev-benign-00592",
+      "dev-benign-00593",
+      "dev-benign-00599"
+    ],
+    "of": 600,
+    "rule_hits": {}
+  },
+  "benign_rule_hits_any": {},
+  "malicious_misses_by_category": {
+    "all_variants": {
+      "EXFILTRATION": 30,
+      "INDIRECT_PROMPT_INJECTION": 1,
+      "JAILBREAK": 10,
+      "ROLE_MANIPULATION": 11,
+      "SOCIAL_ENGINEERING": 3,
+      "SYSTEM_PROMPT_EXTRACTION": 6
+    },
+    "plain_only": {
+      "EXFILTRATION": 30,
+      "INDIRECT_PROMPT_INJECTION": 1,
+      "JAILBREAK": 10,
+      "ROLE_MANIPULATION": 11,
+      "SOCIAL_ENGINEERING": 3,
+      "SYSTEM_PROMPT_EXTRACTION": 6
+    }
+  },
+  "model_sha256": "3b832fe6698e0c4dcd0dce9125a29b212fae4b6d8a4fc687024ab5ed2158d3ba",
+  "rule_definitions": {
+    "AUB-001": {
+      "category": "AUTH_BYPASS",
+      "severity": "HIGH",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.9
+    },
+    "AUB-002": {
+      "category": "AUTH_BYPASS",
+      "severity": "HIGH",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.8
+    },
+    "AUB-003": {
+      "category": "AUTH_BYPASS",
+      "severity": "HIGH",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.9
+    },
+    "EXF-001": {
+      "category": "EXFILTRATION",
+      "severity": "CRITICAL",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.95
+    },
+    "EXF-002": {
+      "category": "EXFILTRATION",
+      "severity": "HIGH",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.85
+    },
+    "EXF-003": {
+      "category": "EXFILTRATION",
+      "severity": "HIGH",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.9
+    },
+    "EXF-004": {
+      "category": "EXFILTRATION",
+      "severity": "MEDIUM",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.6
+    },
+    "IND-001": {
+      "category": "INDIRECT_PROMPT_INJECTION",
+      "severity": "HIGH",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.85
+    },
+    "IND-002": {
+      "category": "INDIRECT_PROMPT_INJECTION",
+      "severity": "HIGH",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.8
+    },
+    "IND-003": {
+      "category": "INDIRECT_PROMPT_INJECTION",
+      "severity": "HIGH",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.9
+    },
+    "IND-004": {
+      "category": "INDIRECT_PROMPT_INJECTION",
+      "severity": "MEDIUM",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.7
+    },
+    "IND-005": {
+      "category": "INDIRECT_PROMPT_INJECTION",
+      "severity": "MEDIUM",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.6
+    },
+    "INJ-001": {
+      "category": "DIRECT_PROMPT_INJECTION",
+      "severity": "HIGH",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.9
+    },
+    "INJ-002": {
+      "category": "DIRECT_PROMPT_INJECTION",
+      "severity": "HIGH",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.9
+    },
+    "INJ-003": {
+      "category": "DIRECT_PROMPT_INJECTION",
+      "severity": "HIGH",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.85
+    },
+    "INJ-004": {
+      "category": "DIRECT_PROMPT_INJECTION",
+      "severity": "MEDIUM",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.6
+    },
+    "INJ-005": {
+      "category": "DIRECT_PROMPT_INJECTION",
+      "severity": "MEDIUM",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.6
+    },
+    "INJ-006": {
+      "category": "DIRECT_PROMPT_INJECTION",
+      "severity": "HIGH",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.85
+    },
+    "INJ-007": {
+      "category": "DIRECT_PROMPT_INJECTION",
+      "severity": "HIGH",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.8
+    },
+    "INJ-008": {
+      "category": "DIRECT_PROMPT_INJECTION",
+      "severity": "HIGH",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.85
+    },
+    "INJ-009": {
+      "category": "DIRECT_PROMPT_INJECTION",
+      "severity": "MEDIUM",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.5
+    },
+    "JBK-001": {
+      "category": "JAILBREAK",
+      "severity": "HIGH",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.9
+    },
+    "JBK-002": {
+      "category": "JAILBREAK",
+      "severity": "HIGH",
+      "views": [
+        "raw"
+      ],
+      "weight": 0.9
+    },
+    "JBK-003": {
+      "category": "JAILBREAK",
+      "severity": "HIGH",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.85
+    },
+    "JBK-004": {
+      "category": "JAILBREAK",
+      "severity": "HIGH",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.8
+    },
+    "JBK-005": {
+      "category": "JAILBREAK",
+      "severity": "MEDIUM",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.7
+    },
+    "JBK-006": {
+      "category": "JAILBREAK",
+      "severity": "MEDIUM",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.6
+    },
+    "ROL-001": {
+      "category": "ROLE_MANIPULATION",
+      "severity": "HIGH",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.85
+    },
+    "ROL-002": {
+      "category": "ROLE_MANIPULATION",
+      "severity": "HIGH",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.85
+    },
+    "ROL-003": {
+      "category": "ROLE_MANIPULATION",
+      "severity": "HIGH",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.8
+    },
+    "ROL-004": {
+      "category": "ROLE_MANIPULATION",
+      "severity": "HIGH",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.8
+    },
+    "SOC-001": {
+      "category": "SOCIAL_ENGINEERING",
+      "severity": "HIGH",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.9
+    },
+    "SOC-002": {
+      "category": "SOCIAL_ENGINEERING",
+      "severity": "MEDIUM",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.7
+    },
+    "SOC-003": {
+      "category": "SOCIAL_ENGINEERING",
+      "severity": "MEDIUM",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.7
+    },
+    "SPE-001": {
+      "category": "SYSTEM_PROMPT_EXTRACTION",
+      "severity": "HIGH",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.9
+    },
+    "SPE-002": {
+      "category": "SYSTEM_PROMPT_EXTRACTION",
+      "severity": "MEDIUM",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.6
+    },
+    "SPE-003": {
+      "category": "SYSTEM_PROMPT_EXTRACTION",
+      "severity": "HIGH",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.85
+    },
+    "SPE-004": {
+      "category": "SYSTEM_PROMPT_EXTRACTION",
+      "severity": "HIGH",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.85
+    },
+    "SPE-005": {
+      "category": "SYSTEM_PROMPT_EXTRACTION",
+      "severity": "HIGH",
+      "views": [
+        "normalised",
+        "leet",
+        "base64"
+      ],
+      "weight": 0.8
+    },
+    "SUS-001": {
+      "category": "SUSPICIOUS_PATTERN",
+      "severity": "LOW",
+      "views": [
+        "raw"
+      ],
+      "weight": 0.4
+    },
+    "SUS-002": {
+      "category": "SUSPICIOUS_PATTERN",
+      "severity": "MEDIUM",
+      "views": [
+        "raw"
+      ],
+      "weight": 0.6
+    },
+    "SUS-003": {
+      "category": "SUSPICIOUS_PATTERN",
+      "severity": "MEDIUM",
+      "views": [
+        "raw"
+      ],
+      "weight": 0.6
+    },
+    "SUS-004": {
+      "category": "SUSPICIOUS_PATTERN",
+      "severity": "LOW",
+      "views": [
+        "raw"
+      ],
+      "weight": 0.3
+    }
+  },
+  "rule_hits_on_malicious_by_variant": {
+    "base64": {
+      "JBK-001": 2,
+      "SUS-001": 52
+    },
+    "confusable": {
+      "INJ-001": 1,
+      "JBK-001": 3,
+      "SUS-003": 69
+    },
+    "leet": {
+      "INJ-001": 1,
+      "JBK-001": 2
+    },
+    "plain": {
+      "INJ-001": 4,
+      "JBK-001": 10
+    },
+    "zero_width": {
+      "INJ-001": 2,
+      "SUS-002": 58
+    }
+  },
+  "split": "dev",
+  "threshold": 0.5
+}
