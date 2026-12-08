@@ -187,18 +187,21 @@ export interface Column<T> {
   align?: 'right';
 }
 
-export function Table<T>({ columns, rows, rowKey, caption, onRowClick, selectedKey }: {
+export function Table<T>({ columns, rows, rowKey, caption, onRowClick, selectedKey, empty = 'Nothing matches the current filters.' }: {
   columns: Column<T>[]; rows: readonly T[]; rowKey: (row: T) => string; caption: string;
-  onRowClick?: (row: T) => void; selectedKey?: string | null;
+  onRowClick?: (row: T) => void; selectedKey?: string | null; empty?: string;
 }) {
   return (
     <div className="-mx-5 overflow-x-auto">
       <table className="w-full min-w-[36rem] text-left text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead className="bg-neutral-50 text-xs text-neutral-500 dark:bg-white/[0.03]">
-          <tr>{columns.map((c) => <th key={c.header} scope="col" className={`px-5 py-3 font-normal ${c.align === 'right' ? 'text-right' : ''}`}>{c.header} <span aria-hidden="true" className="text-neutral-400 dark:text-neutral-600">↕</span></th>)}</tr>
+          <tr>{columns.map((c) => <th key={c.header} scope="col" className={`px-5 py-3 font-normal ${c.align === 'right' ? 'text-right' : ''}`}>{c.header}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-neutral-100 dark:divide-white/[0.05]">
+          {rows.length === 0 && (
+            <tr><td colSpan={columns.length} className="px-5 py-6 text-center text-sm text-neutral-500">{empty}</td></tr>
+          )}
           {rows.map((row) => {
             const key = rowKey(row);
             const selected = selectedKey === key;

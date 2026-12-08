@@ -103,10 +103,13 @@ export interface Incident {
 
 /** A short, server-written error message, or a generic one. Never a raw body or stack trace. */
 export function apiErrorMessage(status: number, body: unknown): string {
+  // The server's 401 text ("Authentication is required.") reads as if no key was sent; a key was, and was refused.
+  if (status === 401) {
+    return 'The API key was not accepted. Check that you copied all of it, or issue a new one with "app.cli.agents rotate".';
+  }
   const error = (body as { error?: { message?: unknown } } | null)?.error;
   const message = typeof error?.message === 'string' ? error.message : '';
   if (message && message.length <= 200 && !/[\r\n]|Traceback|\bat\s+\S+\s*\(/.test(message)) return message;
-  if (status === 401) return 'The API key was not accepted.';
   if (status === 429) return 'Too many requests. Wait a minute and try again.';
   return `The API returned HTTP ${status}.`;
 }

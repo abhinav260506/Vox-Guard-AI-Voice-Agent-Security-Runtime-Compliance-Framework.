@@ -79,7 +79,9 @@ describe('API errors', () => {
   it('shows only short server-written errors from Playground calls', () => {
     expect(apiErrorMessage(422, { error: { code: 'validation_failed', message: 'The request is invalid.' } })).toBe('The request is invalid.');
     expect(apiErrorMessage(500, { error: { message: 'Traceback (most recent call last):\n  File "x"' } })).toBe('The API returned HTTP 500.');
-    expect(apiErrorMessage(401, '<html>login</html>')).toBe('The API key was not accepted.');
+    expect(apiErrorMessage(401, '<html>login</html>')).toMatch(/^The API key was not accepted\./);
+    // A wrong key: the server says authentication is required, but the page says the key was refused.
+    expect(apiErrorMessage(401, { error: { message: 'Authentication is required.' } })).toMatch(/^The API key was not accepted\./);
     expect(apiErrorMessage(502, null)).toBe('The API returned HTTP 502.');
   });
   it('sends the key only as a Bearer header, never in the URL', async () => {
