@@ -52,6 +52,8 @@ from app.services.response import (  # noqa: E402
     ESCALATION_MIN_TURNS,
     ESCALATION_WINDOW,
 )
+from app.voice.preprocess import MAX_CLIPPED_RATIO, MIN_SNR_DB, MIN_SPEECH_SECONDS  # noqa: E402
+from app.voice.risk import IMPERSONATION_CATEGORIES, VOICE_DECISIONS  # noqa: E402
 
 METRICS_PATH = REPO_ROOT / "reports" / "detection" / "phase5_dev_metrics.json"
 OUTPUT_DIR = REPO_ROOT / "frontend" / "src" / "data"
@@ -119,6 +121,7 @@ def render_defaults() -> str:
             "enforcement": "backend/app/services/detection.py",
             "invariants": "backend/app/detection/invariants.py",
             "response": "backend/app/services/response.py",
+            "voice": "backend/app/voice/risk.py",
         },
         "taxonomy": {
             "threatCategories": list(THREAT_CATEGORIES),
@@ -168,6 +171,18 @@ def render_defaults() -> str:
                 "minTurns": ESCALATION_MIN_TURNS,
                 "minTotal": ESCALATION_MIN_TOTAL,
             },
+        },
+        "voice": {
+            "decisions": list(VOICE_DECISIONS),
+            "detectorConfiguredByDefault": _default("voice_detector_path") is not None,
+            "stepUpScore": _default("voice_step_up_score"),
+            "restrictScore": _default("voice_restrict_score"),
+            "speakerMatchMin": _default("voice_speaker_match_min"),
+            "windowSeconds": _default("voice_detector_window_seconds"),
+            "minSpeechSeconds": MIN_SPEECH_SECONDS,
+            "minSnrDb": MIN_SNR_DB,
+            "maxClippedRatio": MAX_CLIPPED_RATIO,
+            "impersonationCategories": sorted(IMPERSONATION_CATEGORIES),
         },
         "settings": {
             "rateLimitDashboardPerMinute": _default("rate_limit_dashboard_per_minute"),

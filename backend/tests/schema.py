@@ -18,6 +18,7 @@ DOCUMENTED_TABLES: frozenset[str] = frozenset(
         "pii_detections",
         "tool_invocations",
         "message_feedback",
+        "voice_assessments",
         # policy, risk and enforcement
         "security_policies",
         "policy_versions",

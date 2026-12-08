@@ -20,6 +20,7 @@ from app.core.errors import ServiceUnavailableError, UnsupportedMediaTypeError, 
 from app.database.models.conversation import ConversationMessage, ConversationSession
 from app.database.models.detection import ThreatDetection
 from app.schemas.conversations import (
+    AudioQualityOut,
     FeedbackIn,
     FeedbackOut,
     MessageIn,
@@ -27,13 +28,17 @@ from app.schemas.conversations import (
     MessagePage,
     OpenSessionRequest,
     SessionOut,
+    StepUpIn,
     ThreatOut,
+    VoiceOut,
 )
-from app.services import conversations, feedback
+from app.services import conversations, feedback, voice
 from app.services.alerts import deliver
 from app.services.detection import threats_for
 from app.services.response import Alert, ResponsePolicy
 from app.services.speech import speech_package_installed, transcribe_wav
+from app.services.voice import analyse_audio
+from app.voice.risk import VoiceThresholds
 
 router = APIRouter(prefix="/v1/sessions", tags=["sessions"])
 logger = logging.getLogger("voxguard.sessions")
@@ -166,15 +171,29 @@ async def post_audio(
         raise UnsupportedMediaTypeError("Send the audio as audio/wav.")
     await enforce_ingest_limit(request, agent)
 
+    settings = request.app.state.settings
+    speaker_match = _speaker_match(request)
     audio = await request.body()
+    # Authenticity analysis never raises; it runs beside transcription in its own worker thread.
+    analysis_task = asyncio.create_task(
+        asyncio.to_thread(
+            analyse_audio,
+            audio,
+            request.app.state.voice_model,
+            window_seconds=settings.voice_detector_window_seconds,
+        )
+    )
     try:
         transcript = await asyncio.to_thread(transcribe_wav, audio)
     except Exception as exc:
+        analysis_task.cancel()
         # Decoder messages can echo details of the audio, so only the exception type is logged.
         logger.warning("transcription failed", extra={"event": {"error_type": type(exc).__name__}})
         raise ValidationFailedError("The audio could not be transcribed.") from None
     if not transcript.strip():
+        analysis_task.cancel()
         raise ValidationFailedError("No speech was recognised in the audio.")
+    analysis = await analysis_task
 
     message, alerts = await conversations.append_message(
         db,
@@ -187,13 +206,84 @@ async def post_audio(
         source_type="STT",
         pii_key=pii_key(request),
         pipeline=request.app.state.detection_pipeline,
-        response_policy=response_policy(request.app.state.settings),
+        response_policy=response_policy(settings),
+    )
+    threat = (await threats_for(db, [message.id])).get(message.id)
+    conversation = await conversations.get_visible_session(db, agent=agent, session_id=session_id)
+    row, voice_alerts = await voice.record_assessment(
+        db,
+        agent=agent,
+        conversation=conversation,
+        message=message,
+        transcript=transcript,
+        transcript_category=None if threat is None else threat.category,
+        analysis=analysis,
+        speaker_match=speaker_match,
+        thresholds=voice_thresholds(settings),
+    )
+    out = _message_out(message, threat, session_status=conversation.status)
+    out.voice = VoiceOut(
+        decision=row.decision,
+        risk_level=row.risk_level,
+        reasons=list(row.reasons),
+        synthetic_score=None if row.synthetic_score is None else float(row.synthetic_score),
+        detector=row.detector,
+        speaker_match=speaker_match,
+        audio=AudioQualityOut(**analysis.quality.as_dict()),
+        session_voice_decision=conversation.voice_decision,
     )
     await db.commit()
+    schedule_alerts(settings, background, [*alerts, *voice_alerts])
+    return out
+
+
+@router.post(
+    "/{session_id}/step-up",
+    response_model=SessionOut,
+    summary="Record the result of a verification the platform ran after a STEP_UP voice decision.",
+)
+async def post_step_up(
+    session_id: SessionId,
+    payload: StepUpIn,
+    request: Request,
+    background: BackgroundTasks,
+    db: DbSession,
+    agent: AuthenticatedAgent,
+) -> SessionOut:
+    conversation = await conversations.get_visible_session(db, agent=agent, session_id=session_id)
+    await enforce_ingest_limit(request, agent)
+    alerts = await voice.record_step_up(
+        db, agent=agent, conversation=conversation, passed=payload.result == "PASSED"
+    )
+    out = _session_out(conversation)
+    await db.commit()
     schedule_alerts(request.app.state.settings, background, alerts)
-    threats = await threats_for(db, [message.id])
-    status = (await conversations.get_visible_session(db, agent=agent, session_id=session_id)).status
-    return _message_out(message, threats.get(message.id), session_status=status)
+    return out
+
+
+SPEAKER_MATCH_HEADER: Final = "x-voxguard-speaker-match"
+
+
+def _speaker_match(request: Request) -> float | None:
+    """The platform's own speaker-verification score (0 to 1), if sent. VoxGuard does not compute it."""
+    raw = request.headers.get(SPEAKER_MATCH_HEADER)
+    if raw is None:
+        return None
+    try:
+        value = float(raw)
+    except ValueError:
+        value = -1.0
+    if not 0.0 <= value <= 1.0:
+        raise ValidationFailedError("X-VoxGuard-Speaker-Match must be a number from 0 to 1.")
+    return round(value, 4)
+
+
+def voice_thresholds(settings: Settings) -> VoiceThresholds:
+    return VoiceThresholds(
+        step_up=settings.voice_step_up_score,
+        restrict=settings.voice_restrict_score,
+        speaker_min=settings.voice_speaker_match_min,
+    )
 
 
 @router.put(
@@ -264,6 +354,8 @@ def _session_out(conversation: ConversationSession) -> SessionOut:
         blocked_count=conversation.blocked_count,
         started_at=conversation.started_at,
         ended_at=conversation.ended_at,
+        voice_decision=conversation.voice_decision,
+        step_up_verified_at=conversation.step_up_verified_at,
     )
 
 

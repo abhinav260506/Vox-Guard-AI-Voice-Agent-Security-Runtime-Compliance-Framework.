@@ -291,6 +291,22 @@ export function SystemConfigurationPage() {
           ]} />
           <p className="mt-2 text-xs text-neutral-500">A claimed action counts as confirmed when a TOOL turn appears in the last {d.agentInvariants.toolEvidenceWindow} messages.</p>
         </Panel>
+        <Panel title="Voice authenticity" subtitle={`${d.source.voice} · ${d.source.settings}`} className="xl:col-span-2">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+            <dt className="text-neutral-500">Synthetic-speech detector</dt>
+            <dd>{d.voice.detectorConfiguredByDefault ? 'configured' : 'none by default: set VOXGUARD_VOICE_DETECTOR_PATH to an evaluated ONNX model'}</dd>
+            <dt className="text-neutral-500">Step-up at score</dt><dd>{d.voice.stepUpScore}</dd>
+            <dt className="text-neutral-500">Restrict at score</dt><dd>{d.voice.restrictScore}</dd>
+            <dt className="text-neutral-500">Speaker match below</dt><dd>{d.voice.speakerMatchMin} (from the platform&apos;s own voice biometrics, when sent)</dd>
+            <dt className="text-neutral-500">Audio trusted when</dt>
+            <dd>at least {d.voice.minSpeechSeconds} s of speech, SNR ≥ {d.voice.minSnrDb} dB, clipping ≤ {d.voice.maxClippedRatio * 100}%</dd>
+            <dt className="text-neutral-500">Impersonation signals</dt><dd>{d.voice.impersonationCategories.map((c) => c.replace(/_/g, ' ').toLowerCase()).join(', ')}</dd>
+          </dl>
+          <p className="mt-2 text-xs text-neutral-500">
+            Decisions: {d.voice.decisions.join(', ')}. Detecting synthetic speech does not prove who is speaking, so a sensitive request from an
+            unverified caller always gets step-up verification. The score thresholds are placeholders until a detector has been evaluated.
+          </p>
+        </Panel>
         <Panel title="Limits and taxonomy" subtitle={`${d.source.settings} · ${d.source.taxonomy}`}>
           <p className="text-sm">Dashboard rate limit: <strong>{d.settings.rateLimitDashboardPerMinute}</strong> requests / minute</p>
           <p className="mt-2 text-sm">Detectors: {d.taxonomy.detectors.join(', ')}</p>

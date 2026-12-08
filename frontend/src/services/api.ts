@@ -80,6 +80,17 @@ export interface CheckedMessage {
   threat?: Threat | null;
   /** ACTIVE, or QUARANTINED once this message locked the session (it then accepts no more messages). */
   session_status?: string | null;
+  /** Voice authenticity, on audio messages only. */
+  voice?: VoiceResult | null;
+}
+
+export type VoiceDecision = 'ALLOW' | 'STEP_UP' | 'RESTRICT';
+/** Voice authenticity for one audio message. ALLOW means no concern was found, not that identity is verified. */
+export interface VoiceResult {
+  decision: VoiceDecision; risk_level: string; reasons: string[];
+  synthetic_score: number | null; detector: string | null; speaker_match: number | null;
+  audio: { duration_s: number; speech_s: number; snr_db: number | null; clipped_ratio: number; issues: string[]; reliable: boolean };
+  session_voice_decision: VoiceDecision | null; identity_verified: boolean;
 }
 
 export type FeedbackLabel = 'CORRECT' | 'FALSE_POSITIVE' | 'MISSED_THREAT';
@@ -149,6 +160,11 @@ export function sendFeedback(apiKey: string, sessionId: number, sequenceNo: numb
   return send(`/v1/sessions/${sessionId}/messages/${sequenceNo}/feedback`, {
     apiKey, method: 'PUT', body: JSON.stringify({ label }), contentType: 'application/json',
   });
+}
+
+/** Record the result of a verification the platform ran after a STEP_UP voice decision. */
+export function recordStepUp(apiKey: string, sessionId: number, result: 'PASSED' | 'FAILED'): Promise<SessionInfo & { voice_decision: VoiceDecision | null }> {
+  return send(`/v1/sessions/${sessionId}/step-up`, { apiKey, body: JSON.stringify({ result }), contentType: 'application/json' });
 }
 
 export async function listIncidents(apiKey: string, limit = 20): Promise<Incident[]> {

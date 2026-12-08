@@ -10,7 +10,16 @@ given in words. Spoken forms, as speech-to-text writes them, are covered too (`a
 e-mail address read out ("john dot smith at gmail dot com"), a number read out digit by digit ("nine eight
 seven six five...", "double four") and a secret read out after its name ("my pin is four three two one").
 A spoken number of six digits or more that is not a phone, card or ID number is replaced as NUMBER (an
-account number or a one-time code). It does not cover names, postal addresses or free-text secrets.
+account number or a one-time code). Mobile numbers are matched in any grouping (98765 43210, 987-654-3210).
+
+Transcripts (`transcript=True`) get one more rule. Speech-to-text writes a number read out digit by digit as
+numerals, and it can mishear a digit or add one, so a card number may no longer pass the Luhn check. In a
+transcript, every run of six or more digits is therefore classified like a spoken number (PHONE, CARD,
+ID_NUMBER or NUMBER), whatever its checksum. Dates, year ranges and amounts written with a comma or a decimal
+point, or with a currency next to them, are kept. Typed text keeps the stricter card rule, so a typed
+reference number is not removed.
+
+It does not cover names, postal addresses or free-text secrets.
 Phase 6 replaces it with Presidio-based detection and labelled metrics. The log redactor in
 `app.core.redaction` is a separate, broader second line of defence.
 """
@@ -41,7 +50,14 @@ _EMAIL: Final = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*
 _CARD_CANDIDATE: Final = re.compile(r"(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)")
 _AADHAAR: Final = re.compile(r"(?<!\d)\d{4}[ -]?\d{4}[ -]?\d{4}(?!\d)")
 _PAN: Final = re.compile(r"(?<![A-Za-z])[A-Z]{5}\d{4}[A-Z](?![A-Za-z])")
-_PHONE_IN: Final = re.compile(r"(?<!\d)(?:\+?91[ -]?|0)?[6-9]\d{4}[ -]?\d{5}(?!\d)")
+# A 10-digit Indian mobile number in any grouping: 98765 43210, 987-654-3210, 987.654.3210.
+_PHONE_IN: Final = re.compile(r"(?<!\d)(?<!\d[ .-])(?:\+?91[ .-]?|0)?[6-9](?:[ .-]?\d){9}(?![ .-]?\d)")
+# In a transcript: six or more digits, optionally split by spaces or dashes (not commas or points: amounts).
+_TRANSCRIPT_DIGITS: Final = re.compile(r"(?<!\d)(?<!\d[ -])\d(?:[ -]?\d){5,}(?![ -]?\d)")
+# A digit run right after a currency sign or right before a currency word is an amount, not an identifier.
+_CURRENCY_BEFORE: Final = re.compile(r"(?i)(?:\u20b9|\brs\.?|\binr|\$)\s*$")
+_CURRENCY_AFTER: Final = re.compile(r"(?i)^\s*(?:rupees?|rs\b|inr\b|dollars?|lakhs?|crores?)")
+_DATE_LIKE: Final = re.compile(r"\d{1,2}-\d{1,2}-\d{2,4}|\d{4}-\d{1,2}-\d{1,2}|\d{4}-\d{2,4}")
 # The value must not already be a placeholder, so a secret read out in words is counted once.
 _CREDENTIAL: Final = re.compile(
     r"(?i)\b(password|passcode|pin|cvv|cvc|otp)\b((?:\s+(?:number|code|no\.?))?\s*(?:is|=|:)?\s*)"
@@ -67,8 +83,11 @@ def normalise_content(text: str) -> str:
     return unicodedata.normalize("NFKC", text).translate(_ZERO_WIDTH)
 
 
-def redact_content(text: str) -> RedactionResult:
-    """Normalise, then replace each sensitive match with a placeholder. Idempotent on its own output."""
+def redact_content(text: str, *, transcript: bool = False) -> RedactionResult:
+    """Normalise, then replace each sensitive match with a placeholder. Idempotent on its own output.
+
+    ``transcript`` marks speech-to-text output, where every long digit run is a number someone read out.
+    """
     counts: dict[str, int] = {}
 
     def count(kind: str, amount: int) -> None:
@@ -100,6 +119,21 @@ def redact_content(text: str) -> RedactionResult:
     for kind, pattern in (("ID_NUMBER", _AADHAAR), ("ID_NUMBER", _PAN), ("PHONE", _PHONE_IN)):
         working, replaced = pattern.subn(f"[{kind}]", working)
         count(kind, replaced)
+
+    def replace_transcript_digits(match: re.Match[str]) -> str:
+        before, after = match.string[max(0, match.start() - 4) : match.start()], match.string[match.end() :]
+        if (
+            _DATE_LIKE.fullmatch(match.group(0))
+            or _CURRENCY_BEFORE.search(before)
+            or _CURRENCY_AFTER.match(after)
+        ):
+            return match.group(0)
+        kind = classify_digits(re.sub(r"[ -]", "", match.group(0))) or "NUMBER"
+        count(kind, 1)
+        return f"[{kind}]"
+
+    if transcript:
+        working = _TRANSCRIPT_DIGITS.sub(replace_transcript_digits, working)
 
     def replace_spoken_number(match: re.Match[str]) -> str:
         number = to_digits(match.group(0))

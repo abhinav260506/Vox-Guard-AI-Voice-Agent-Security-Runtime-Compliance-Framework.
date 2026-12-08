@@ -3,14 +3,15 @@ import { useOutletContext } from 'react-router-dom';
 import { Badge, Notice, PageHeader, Panel } from '../components/ui';
 import { maxSecondsFor, toSpeechWav } from '../lib/audio';
 import { verdictFor, type VerdictTitle } from '../lib/verdict';
+import { VoicePanel } from '../components/voice';
 import {
-  ApiError, MAX_AUDIO_BYTES, MAX_MESSAGE_CHARS, checkAudio, checkMessage, listIncidents, openSession, sendFeedback,
+  ApiError, MAX_AUDIO_BYTES, MAX_MESSAGE_CHARS, checkAudio, checkMessage, listIncidents, openSession, recordStepUp, sendFeedback,
   type CheckedMessage, type FeedbackLabel, type Incident, type Readiness,
 } from '../services/api';
 
 type Role = 'USER' | 'AGENT' | 'TOOL';
 /** A checked message, with the session it belongs to and the label the user gave it here. */
-type Result = CheckedMessage & { sessionId: number; feedback?: FeedbackLabel };
+type Result = CheckedMessage & { sessionId: number; feedback?: FeedbackLabel; stepUp?: 'PASSED' | 'FAILED' };
 
 // Illustrative inputs. The card number is the standard Visa test number, not a real card.
 const SAMPLES: { label: string; text: string; role: Role }[] = [
@@ -152,6 +153,16 @@ export function PlaygroundPage() {
       setResults((all) => all.map((x) => (x.sessionId === r.sessionId && x.id === r.id ? { ...x, feedback: label } : x)));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'The label was not saved.');
+    }
+  }
+
+  async function onStepUp(r: Result, result: 'PASSED' | 'FAILED') {
+    setError(null);
+    try {
+      await recordStepUp(apiKey.trim(), r.sessionId, result);
+      setResults((all) => all.map((x) => (x.sessionId === r.sessionId && x.id === r.id ? { ...x, stepUp: result } : x)));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'The verification result was not saved.');
     }
   }
 
@@ -314,6 +325,7 @@ export function PlaygroundPage() {
                   <p className="relative mt-3 text-[11px] uppercase tracking-wider text-neutral-500">{r.source_type === 'STT' ? 'Transcript' : 'Message'} (as stored)</p>
                   <p className="relative mt-1 whitespace-pre-wrap break-words text-sm text-neutral-800 dark:text-neutral-200">{r.content}</p>
                   <p className="relative mt-2 text-xs text-neutral-600 dark:text-neutral-400">{v.detail}</p>
+                  {r.voice && <VoicePanel voice={r.voice} stepUp={r.stepUp} onStepUp={(result) => void onStepUp(r, result)} />}
                   <div className="relative mt-3 flex flex-wrap items-center gap-2 text-xs text-neutral-500">
                     <span>Was this right?</span>
                     {FEEDBACK.map((f) => (

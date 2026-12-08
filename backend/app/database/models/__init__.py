@@ -15,4 +15,5 @@ from app.database.models import (  # noqa: F401  (imported for their effect on B
     incidents,
     siem,
     simulation,
+    voice,
 )

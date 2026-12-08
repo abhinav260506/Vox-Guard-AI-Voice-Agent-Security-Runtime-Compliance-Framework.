@@ -86,3 +86,63 @@ def test_fingerprint_is_stable_for_one_key_and_changes_with_the_key():
     assert first == content_fingerprint("hello [CARD]", key=key)
     assert first != content_fingerprint("hello [CARD]", key=secrets.token_bytes(32))
     assert re.fullmatch(r"[0-9a-f]{64}", first)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "call 987-654-3210",
+        "call 987 654 3210",
+        "call 987.654.3210",
+        "call +91 987-654-3210",
+        "call 09876543210",
+    ],
+)
+def test_a_mobile_number_is_redacted_in_any_grouping(text):
+    assert redact_content(text).text == "call [PHONE]"
+
+
+def test_a_ten_digit_number_inside_a_longer_one_is_not_a_phone():
+    assert "[PHONE]" not in redact_content("ref 98765432101234").text
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        # Speech-to-text misheard a 16-digit card as 19 digits: it fails the Luhn check but is still removed.
+        ("My card number is 4111111111111111111", "My card number is [NUMBER]"),
+        ("card 4111 1111 1111 1111", "card [CARD]"),
+        ("the code is 556677", "the code is [NUMBER]"),
+        ("account 12345678901 please", "account [NUMBER] please"),
+        ("my phone is 987-654-3210", "my phone is [PHONE]"),
+    ],
+)
+def test_long_digit_runs_in_a_transcript_are_removed(text, expected):
+    assert redact_content(text, transcript=True).text == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Please transfer 50,000 rupees",
+        "pay 500000 rupees",
+        "pay Rs. 500000 now",
+        "pay ₹500000 today",
+        "on 08-12-2026 at 10.30",
+        "the 2025-2026 statement",
+        "amount 12345.67",
+    ],
+)
+def test_amounts_and_dates_in_a_transcript_are_kept(text):
+    assert redact_content(text, transcript=True).text == text
+
+
+def test_typed_reference_numbers_are_still_kept():
+    text = "reference 1234567890123456 for the claim"
+    assert redact_content(text, transcript=False).text == text
+    assert redact_content(text, transcript=True).text == "reference [NUMBER] for the claim"
+
+
+def test_transcript_redaction_is_idempotent():
+    once = redact_content("card 4111111111111111111, phone 987-654-3210", transcript=True).text
+    assert redact_content(once, transcript=True).text == once

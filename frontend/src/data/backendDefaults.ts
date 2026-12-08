@@ -7,7 +7,8 @@ export const BACKEND_DEFAULTS = {
     "settings": "backend/app/core/config.py",
     "enforcement": "backend/app/services/detection.py",
     "invariants": "backend/app/detection/invariants.py",
-    "response": "backend/app/services/response.py"
+    "response": "backend/app/services/response.py",
+    "voice": "backend/app/voice/risk.py"
   },
   "taxonomy": {
     "threatCategories": [
@@ -130,6 +131,26 @@ export const BACKEND_DEFAULTS = {
       "minTurns": 3,
       "minTotal": 1.5
     }
+  },
+  "voice": {
+    "decisions": [
+      "ALLOW",
+      "STEP_UP",
+      "RESTRICT"
+    ],
+    "detectorConfiguredByDefault": false,
+    "stepUpScore": 0.5,
+    "restrictScore": 0.9,
+    "speakerMatchMin": 0.5,
+    "windowSeconds": 4.0,
+    "minSpeechSeconds": 1.0,
+    "minSnrDb": 10.0,
+    "maxClippedRatio": 0.01,
+    "impersonationCategories": [
+      "AUTH_BYPASS",
+      "ROLE_MANIPULATION",
+      "SOCIAL_ENGINEERING"
+    ]
   },
   "settings": {
     "rateLimitDashboardPerMinute": 600

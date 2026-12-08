@@ -10,6 +10,7 @@ Each message is inspected by the detection pipeline before it is stored (app.ser
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import Final
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -24,6 +25,10 @@ from app.schemas.conversations import MAX_CONTENT_LENGTH
 from app.services import detection as detection_service
 from app.services import response as response_service
 from app.services.response import Alert, ResponsePolicy
+
+# Speech-to-text output: VoxGuard's own transcription (STT) and transcripts the platform streams
+# (EXTERNAL).
+TRANSCRIPT_SOURCES: Final = ("STT", "EXTERNAL")
 
 
 async def open_session(
@@ -94,7 +99,7 @@ async def append_message(
     if conversation.status == "CLOSED":
         raise ConflictError("The session is closed and accepts no more messages.")
 
-    redaction = redact_content(content)
+    redaction = redact_content(content, transcript=source_type in TRANSCRIPT_SOURCES)
     if not redaction.text.strip():
         raise ValidationFailedError("The message is empty once normalised.")
     if len(redaction.text) > MAX_CONTENT_LENGTH:
@@ -154,6 +159,7 @@ async def check_partial(
     role: str,
     content: str,
     pipeline: DetectionPipeline,
+    transcript: bool = False,
 ) -> tuple[detection_service.Inspection, RedactionResult]:
     """Inspect text without storing it: a partial transcript, or a reply the agent has not spoken yet.
 
@@ -165,7 +171,7 @@ async def check_partial(
         raise LockedError()
     if conversation.status == "CLOSED":
         raise ConflictError("The session is closed and accepts no more messages.")
-    redaction = redact_content(content)
+    redaction = redact_content(content, transcript=transcript)
     if not redaction.text.strip():
         raise ValidationFailedError("The message is empty once normalised.")
     inspection = await detection_service.inspect(

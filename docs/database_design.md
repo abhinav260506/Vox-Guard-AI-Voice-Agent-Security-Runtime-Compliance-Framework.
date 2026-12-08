@@ -167,6 +167,7 @@ Indexes: `ux_voice_agents_api_key_hash`, `ux_voice_agents_agent_key`.
 | consent_state | JSONB | no | `{"transfer": {"granted_at", "expires_at", "limit_minor", "evidence_message_id"}}` |
 | data_source | VARCHAR(16) | no | `LIVE` or `SEED_DEMO`. Used to label demonstration data |
 | risk_level_max | VARCHAR(16) | yes | Highest risk level seen in the session |
+| voice_decision | VARCHAR(16) | yes | Strictest voice authenticity decision so far: `ALLOW`, `STEP_UP` or `RESTRICT`; NULL before any audio. A passed step-up turns `STEP_UP` back into `ALLOW`; `RESTRICT` stays (migration 0003) |
 | message_count | INTEGER | no | default 0 |
 | blocked_count | INTEGER | no | default 0 |
 | started_at | TIMESTAMPTZ | no | |
@@ -272,6 +273,27 @@ A reviewer's verdict on one message. These labels turn live traffic into trainin
 | created_at, updated_at | TIMESTAMPTZ | no | |
 
 Holds no text. Indexes: `ux_message_feedback_message`, `ix_message_feedback_label_created (label, created_at)`, plus the foreign-key indexes.
+
+### `voice_assessments` (supplementary, migration 0003)
+
+Voice authenticity for one audio message (`app.voice`, `app.services.voice`). Detecting synthetic speech does not verify identity; `ALLOW` means no authenticity concern was found.
+
+| Column | Type | Null | Notes |
+|--------|------|------|-------|
+| id | BIGINT identity | no | PK |
+| message_id | BIGINT | no | FK `conversation_messages.id` ON DELETE CASCADE. UNIQUE |
+| session_id | BIGINT | no | FK `conversation_sessions.id` ON DELETE CASCADE |
+| agent_id | BIGINT | no | FK `voice_agents.id` ON DELETE CASCADE |
+| decision | VARCHAR(16) | no | `ALLOW`, `STEP_UP` or `RESTRICT` |
+| risk_level | VARCHAR(16) | no | `LOW`, `MEDIUM` or `HIGH` |
+| reasons | JSONB | no | Rule codes: the deciding rule first, then notes such as `DETECTOR_UNAVAILABLE` or `AUDIO_NOISY` |
+| synthetic_score | NUMERIC(5,4) | yes | Mean window score of the configured detector; NULL when none is configured or the audio was not scored |
+| speaker_match | NUMERIC(5,4) | yes | The platform's own speaker-verification score, when sent |
+| detector | VARCHAR(160) | yes | Model file name and the first 12 hex digits of its SHA-256 |
+| audio_quality | JSONB | no | Numbers only: duration, speech seconds, SNR, clipping, issues, windows scored |
+| created_at, updated_at | TIMESTAMPTZ | no | |
+
+Holds no audio and no text. Indexes: `ux_voice_assessments_message`, `ix_voice_assessments_decision_created (decision, created_at)`, plus the foreign-key indexes.
 
 ## 4. Policy, risk and enforcement
 

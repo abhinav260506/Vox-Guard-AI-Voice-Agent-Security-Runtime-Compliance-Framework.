@@ -32,7 +32,7 @@ def _leading_columns(table: Table) -> set[str]:
 
 def test_metadata_declares_exactly_the_documented_tables() -> None:
     assert set(Base.metadata.tables) == set(DOCUMENTED_TABLES)
-    assert len(DOCUMENTED_TABLES) == 26
+    assert len(DOCUMENTED_TABLES) == 27
 
 
 def test_every_foreign_key_column_is_indexed() -> None:

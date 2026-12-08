@@ -17,6 +17,7 @@ from app.core.config import Environment, Settings, get_settings
 from app.core.logging import configure_logging
 from app.database.session import build_engine, build_session_factory
 from app.services.detection import load_detection_pipeline
+from app.voice.detector import load_model
 
 logger = logging.getLogger("voxguard.app")
 
@@ -71,6 +72,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # The detector model is JSON (no pickle). A missing or invalid model stops startup: the API never
     # accepts messages it cannot inspect (VG-01).
     app.state.detection_pipeline = load_detection_pipeline()
+    app.state.voice_model = load_model(
+        None if settings.voice_detector_path is None else str(settings.voice_detector_path),
+        spoof_index=settings.voice_detector_spoof_index,
+        output=settings.voice_detector_output,
+    )
 
     install_error_handlers(app)
     app.add_middleware(

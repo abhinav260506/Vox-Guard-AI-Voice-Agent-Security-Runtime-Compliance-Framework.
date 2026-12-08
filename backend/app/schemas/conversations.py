@@ -53,6 +53,9 @@ class SessionOut(BaseModel):
     blocked_count: int
     started_at: datetime
     ended_at: datetime | None
+    # Strictest voice authenticity decision so far (ALLOW, STEP_UP, RESTRICT), None before any audio.
+    voice_decision: str | None = None
+    step_up_verified_at: datetime | None = None
 
 
 class ThreatOut(BaseModel):
@@ -63,6 +66,35 @@ class ThreatOut(BaseModel):
     confidence: float
     rule_ids: list[str]
     explanation: str
+
+
+class AudioQualityOut(BaseModel):
+    duration_s: float
+    speech_s: float
+    snr_db: float | None
+    clipped_ratio: float
+    issues: list[str]
+    reliable: bool
+
+
+class VoiceOut(BaseModel):
+    """Voice authenticity for an audio message (app.voice.risk). ALLOW does not verify identity."""
+
+    decision: str  # ALLOW, STEP_UP or RESTRICT
+    risk_level: str
+    reasons: list[str]  # the deciding rule first, then notes such as DETECTOR_UNAVAILABLE
+    synthetic_score: float | None  # None when no detector is configured or the audio was not scored
+    detector: str | None
+    speaker_match: float | None
+    audio: AudioQualityOut
+    session_voice_decision: str | None
+    identity_verified: bool = False  # always False: VoxGuard does not verify identity from audio
+
+
+class StepUpIn(_RequestModel):
+    """The result of a verification the platform ran after a STEP_UP (OTP, call-back, knowledge check)."""
+
+    result: Literal["PASSED", "FAILED"]
 
 
 class MessageOut(BaseModel):
@@ -82,6 +114,8 @@ class MessageOut(BaseModel):
     # The session's status after this message, on the response to a new message only. QUARANTINED means the
     # automatic response locked the session: end or hand over the call (app.services.response).
     session_status: str | None = None
+    # Voice authenticity, on audio messages only.
+    voice: VoiceOut | None = None
 
 
 class CheckOut(BaseModel):

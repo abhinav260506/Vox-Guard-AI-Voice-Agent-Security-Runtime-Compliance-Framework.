@@ -21,7 +21,7 @@ from typing import Final
 
 from pydantic import ValidationError
 
-from app.core.config import ConfigurationError, Settings, get_settings
+from app.core.config import ConfigurationError, Settings, describe_settings_error, get_settings
 from app.core.errors import AppError
 from app.database.models.agents import AGENT_PROFILES, CHANNELS, STRICTNESS_LEVELS
 from app.database.session import build_engine, build_session_factory
@@ -119,9 +119,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"error: configuration is invalid: {exc}", file=sys.stderr)
         return EXIT_FAILED
     except ValidationError as exc:
-        # Field names and messages only. Input values are never printed.
-        fields = ", ".join(".".join(str(part) for part in error["loc"]) for error in exc.errors())
-        print(f"error: configuration is missing or invalid: {fields}", file=sys.stderr)
+        print(f"error: configuration is missing or invalid: {describe_settings_error(exc)}", file=sys.stderr)
         return EXIT_FAILED
     return asyncio.run(run(sys.argv[1:] if argv is None else list(argv), settings))
 

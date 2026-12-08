@@ -29,6 +29,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base, TimestampMixin, in_list
 from app.database.models.agents import CHANNELS
+from app.voice.risk import VOICE_DECISIONS
 
 SESSION_STATUSES: Final = ("ACTIVE", "QUARANTINED", "CLOSED")
 AUTH_LEVELS: Final = ("NONE", "PIN", "PIN_OTP")
@@ -58,6 +59,10 @@ class ConversationSession(TimestampMixin, Base):
             "pin_failures >= 0 AND message_count >= 0 AND blocked_count >= 0", name="counters_non_negative"
         ),
         CheckConstraint("ended_at IS NULL OR ended_at >= started_at", name="end_after_start"),
+        CheckConstraint(
+            "voice_decision IS NULL OR " + in_list("voice_decision", VOICE_DECISIONS),
+            name="voice_decision_valid",
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -81,6 +86,9 @@ class ConversationSession(TimestampMixin, Base):
     )
     data_source: Mapped[str] = mapped_column(String(16), nullable=False, server_default="LIVE")
     risk_level_max: Mapped[str | None] = mapped_column(String(16))
+    # Strictest voice authenticity decision so far (app.services.voice). A passed step-up turns STEP_UP back
+    # into ALLOW; RESTRICT stays for the rest of the session.
+    voice_decision: Mapped[str | None] = mapped_column(String(16))
     message_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     blocked_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     started_at: Mapped[datetime] = mapped_column(

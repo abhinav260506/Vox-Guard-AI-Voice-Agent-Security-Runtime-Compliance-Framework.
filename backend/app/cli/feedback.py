@@ -26,7 +26,7 @@ from typing import Final
 
 from pydantic import ValidationError
 
-from app.core.config import ConfigurationError, Settings, get_settings
+from app.core.config import ConfigurationError, Settings, describe_settings_error, get_settings
 from app.database.session import build_engine, build_session_factory
 from app.services.feedback import export_examples
 
@@ -70,8 +70,11 @@ async def run(argv: Sequence[str], settings: Settings) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     try:
         settings = get_settings()
-    except (ConfigurationError, ValidationError):
-        print("error: configuration is missing or invalid", file=sys.stderr)
+    except ConfigurationError as exc:
+        print(f"error: configuration is invalid: {exc}", file=sys.stderr)
+        return EXIT_FAILED
+    except ValidationError as exc:
+        print(f"error: configuration is missing or invalid: {describe_settings_error(exc)}", file=sys.stderr)
         return EXIT_FAILED
     return asyncio.run(run(sys.argv[1:] if argv is None else list(argv), settings))
 

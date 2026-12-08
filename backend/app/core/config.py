@@ -10,9 +10,10 @@ from __future__ import annotations
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 MIN_SECRET_LENGTH = 32
@@ -87,6 +88,17 @@ class Settings(BaseSettings):
     quarantine_after_blocks: int = Field(default=3, ge=1, le=1000)
     alert_webhook_url: str | None = None
     alert_webhook_secret: SecretStr | None = None
+
+    # Voice authenticity (app.voice). No detector ships with VoxGuard: without a model file, audio
+    # authenticity is reported as unavailable and only the other evidence decides. The thresholds are
+    # placeholders until a detector has been evaluated on representative audio (scripts/evaluate_voice.py).
+    voice_detector_path: Path | None = None
+    voice_detector_output: Literal["logits", "probabilities"] = "logits"
+    voice_detector_spoof_index: int = Field(default=1, ge=0, le=63)
+    voice_detector_window_seconds: float = Field(default=4.0, ge=0.5, le=30.0)
+    voice_step_up_score: float = Field(default=0.5, gt=0.0, lt=1.0)
+    voice_restrict_score: float = Field(default=0.9, gt=0.0, le=1.0)
+    voice_speaker_match_min: float = Field(default=0.5, ge=0.0, le=1.0)
 
     retention_message_days: int = Field(default=30, ge=1, le=3650)
     retention_operational_days: int = Field(default=90, ge=1, le=3650)
@@ -163,7 +175,29 @@ class Settings(BaseSettings):
                 raise ConfigurationError(
                     "VOXGUARD_ALERT_WEBHOOK_SECRET is required with a webhook in production"
                 )
+
+        if self.voice_step_up_score >= self.voice_restrict_score:
+            raise ConfigurationError(
+                "VOXGUARD_VOICE_STEP_UP_SCORE must be lower than VOXGUARD_VOICE_RESTRICT_SCORE"
+            )
+        if self.voice_detector_path is not None:
+            if self.voice_detector_path.suffix.lower() != ".onnx":
+                raise ConfigurationError("VOXGUARD_VOICE_DETECTOR_PATH must be an .onnx file")
+            if not self.voice_detector_path.is_file():
+                raise ConfigurationError("VOXGUARD_VOICE_DETECTOR_PATH does not name an existing file")
         return self
+
+
+def describe_settings_error(exc: ValidationError) -> str:
+    """What is wrong with the settings, without the values: field names, and for checks that span several
+    fields (which have no field name) their message. Those messages are fixed text and name no secret."""
+    parts: list[str] = []
+    for error in exc.errors():
+        if error["loc"]:
+            parts.append(".".join(str(part) for part in error["loc"]))
+        else:
+            parts.append(str(error["msg"]).removeprefix("Value error, "))
+    return "; ".join(parts)
 
 
 @lru_cache(maxsize=1)

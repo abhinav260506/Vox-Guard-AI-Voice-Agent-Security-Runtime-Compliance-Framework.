@@ -33,6 +33,8 @@ Commands are added here as each phase lands. Only commands that have been run ar
 - Dashboard data drift: `backend\.venv\Scripts\python.exe scripts\export_dashboard_snapshot.py --check`, and the same for `export_probe_results.py` and `generate_datasets.py`
 - Held-out evaluation: `backend\.venv\Scripts\python.exe scripts\evaluate_heldout.py`
 - In-process latency: `backend\.venv\Scripts\python.exe scripts\load_test.py`
+- Voice pipeline smoke test (Windows text-to-speech, no download): `backend\.venv\Scripts\python.exe scripts\voice_smoke_test.py`; with DeepVoiceGuard (kept outside the repository, see the README) add `--model $HOME\.voxguard\models\deepvoiceguard\RawNet_model.onnx --spoof-index 0 --window-seconds 4.0375`
+- Voice detector evaluation (needs a model and a dataset you supply): `backend\.venv\Scripts\python.exe scripts\evaluate_voice.py --model <file.onnx> --list <labels.csv>`. Not run yet.
 
 ## Layout
 

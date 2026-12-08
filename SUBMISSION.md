@@ -33,6 +33,7 @@ On the Playground, a user sends typed text or a voice clip through the running b
   - Fusion takes the weighted maximum, so a stronger signal can never lower the confidence. Severity bands are fixed: ≥0.90 CRITICAL, ≥0.75 HIGH, ≥0.50 MEDIUM.
   - Scores are model confidence, not the probability that an attack succeeds.
 - **Response:** quarantine, incidents with hashed evidence, multi-turn escalation and an HMAC-signed webhook. Incidents and alerts never hold message text.
+- **Voice authenticity:** audio is normalised and segmented and its quality measured (SNR, clipping, speech length). An optional, pluggable ONNX synthetic-speech detector scores it; none ships, and without one the audio is reported as not judged. Risk rules combine the score with identity and session context (caller verified, sensitive request, the platform's speaker-match score, impersonation claims in the transcript) into ALLOW, STEP_UP or RESTRICT. A voice check is never treated as authentication: a real-sounding voice does not replace verification, and a passed verification does not clear a synthetic-sounding voice.
 
 ## 5. Invariants, Concurrency & Edge Conditions
 Invariants enforced and tested:
@@ -69,9 +70,9 @@ Multi-turn escalation, simulated with 20,000 benign and 20,000 attack sessions o
 
 Latency of redaction, detection and decision in process (one thread, no database or network): p50 0.26 ms, p95 0.40 ms, p99 0.53 ms, about 3,700 messages per second.
 
-Tests: 427 unit and 95 integration (real Postgres and Redis) pass, plus 15 frontend tests. CI runs pip-audit on every push.
+Tests: 489 unit and 101 integration (real Postgres and Redis) pass, plus 15 frontend tests. CI runs pip-audit on every push.
 
-Not yet measured: HTTP throughput under load, and detection on real (non-synthetic) calls.
+Not yet measured: HTTP throughput under load, detection on real (non-synthetic) calls, and synthetic-speech detection: no voice detector has been evaluated, so there is no deepfake accuracy figure. The voice pipeline was only smoke-tested: with the third-party DeepVoiceGuard detector (trained on ASVspoof 2019 LA), Windows text-to-speech clips scored 1.00 synthetic and were restricted, but no genuine human recording has been scored, so its false-positive rate on real callers is unknown.
 
 ## 7. Trade-Off Analysis & Scalability Limits
 - **Rules versus model:** rules are precise and drift-free but have low recall (31% of dev attacks). The model has high recall but false positives, so it blocks only above a per-agent confidence; everything else it flags goes to analysts.

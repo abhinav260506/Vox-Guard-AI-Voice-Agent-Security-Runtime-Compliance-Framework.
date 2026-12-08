@@ -134,6 +134,7 @@ async def _handle(
                 role=payload.role,
                 content=payload.content,
                 pipeline=app.state.detection_pipeline,
+                transcript=True,  # stream frames are the platform's speech-to-text
             )
             await db.rollback()
             body = _check_out(inspection, redaction.text, redaction.total, started).model_dump(mode="json")
