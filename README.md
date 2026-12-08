@@ -28,7 +28,7 @@ Voice agent ──POST /v1/sessions/{id}/messages (API key)──► FastAPI
 docker build -t voxguard . && docker run --rm voxguard
 ```
 
-This builds from the hashed lockfile, runs 316 unit and invariant tests, then scores the 1,230 sample messages end to end. It reports detection metrics, decisions, p50/p95/p99 latency and the fail-closed invariant.
+This builds from the hashed lockfile, runs the unit and invariant tests, then scores the dev-split messages end to end. It reports detection metrics, decisions, p50/p95/p99 latency and the fail-closed invariant.
 
 Measured on 2026-12-06: build 38 s cold, run 4 s.
 
@@ -106,9 +106,7 @@ The other pages are laid out as a security operations console:
 
 Except for Prompt Injection Analysis, the Playground, System Configuration and backend health, these pages use demonstration data, and each one says so. Analyst actions change only the page in front of you. Message decisions are ALLOW, REDACT or BLOCK. Quarantine applies to a whole session, not to one message (see below).
 
-## Post-deadline additions (branch `post-deadline-docker`)
-
-None of this is in the submitted version. The figures in SUBMISSION.md describe the submitted version.
+## Runtime protection features
 
 | Addition | What it does | Where |
 |---|---|---|
