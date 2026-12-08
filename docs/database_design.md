@@ -141,6 +141,7 @@ Indexes: `ux_users_username_lower` on `lower(username)`, `ix_users_role_id`.
 | allowed_tools | JSONB | no | List of registry tool names |
 | permissions | JSONB | no | List of restricted-action grants (INV-03) |
 | status | VARCHAR(16) | no | `ACTIVE` or `DISABLED` |
+| strictness | VARCHAR(16) | no | `RELAXED`, `STANDARD` (default) or `STRICT`. How readily the model alone blocks this agent's traffic (migration 0002) |
 | created_by | BIGINT | yes | FK `users.id` ON DELETE SET NULL |
 | last_rotated_at | TIMESTAMPTZ | yes | |
 | created_at, updated_at | TIMESTAMPTZ | no | |
@@ -190,6 +191,7 @@ Constraints: `UNIQUE (agent_id, session_ref)`. Indexes: `ix_sessions_agent_start
 | detection_status | VARCHAR(16) | no | `OK`, `DEGRADED` |
 | decision | VARCHAR(16) | no | `ALLOW`, `BLOCK`, `REDACT` |
 | pii_count | INTEGER | no | default 0 |
+| threat_score | NUMERIC(5,4) | yes | Fused detector confidence of a caller or tool turn, flagged or not, so the session trend is readable without text. NULL for agent replies and failed detection (migration 0002) |
 | created_at, updated_at | TIMESTAMPTZ | no | |
 
 Constraints: `UNIQUE (session_id, sequence_no)`. Indexes: `ix_messages_session_created (session_id, created_at)`, `ix_messages_created (created_at)` (used by retention), `ix_messages_role_created (role, created_at)`.
@@ -254,6 +256,22 @@ Indexes: `ix_pii_entity_created (entity_type, created_at)`, `ix_pii_session (ses
 | created_at, updated_at | TIMESTAMPTZ | no | |
 
 Indexes: `ix_tool_inv_session_created (session_id, created_at)`, `ix_tool_inv_tool_created (tool_name, created_at)`.
+
+### `message_feedback` (supplementary, migration 0002)
+
+A reviewer's verdict on one message. These labels turn live traffic into training data: `python -m app.cli.feedback export` joins them to the redacted text.
+
+| Column | Type | Null | Notes |
+|--------|------|------|-------|
+| id | BIGINT identity | no | PK |
+| message_id | BIGINT | no | FK `conversation_messages.id` ON DELETE CASCADE. UNIQUE: a later verdict replaces an earlier one |
+| session_id | BIGINT | no | FK `conversation_sessions.id` ON DELETE CASCADE |
+| agent_id | BIGINT | no | FK `voice_agents.id` ON DELETE CASCADE |
+| label | VARCHAR(20) | no | `CORRECT`, `FALSE_POSITIVE` or `MISSED_THREAT` |
+| category | VARCHAR(40) | yes | Threat category, only for `MISSED_THREAT` |
+| created_at, updated_at | TIMESTAMPTZ | no | |
+
+Holds no text. Indexes: `ux_message_feedback_message`, `ix_message_feedback_label_created (label, created_at)`, plus the foreign-key indexes.
 
 ## 4. Policy, risk and enforcement
 

@@ -51,6 +51,7 @@ from app.detection.datasets import (  # noqa: E402
 from app.detection.fusion import DEFAULT_WEIGHTS  # noqa: E402
 from app.detection.normaliser import normalise  # noqa: E402
 from app.detection.pipeline import DetectionPipeline, build_default_pipeline  # noqa: E402
+from app.services.detection import MODEL_BLOCK_CONFIDENCE, MODEL_BLOCK_MIN_WORDS, decide  # noqa: E402
 
 MODEL_NAME: Final = "injection_tfidf_lr"
 MODEL_VERSION: Final = "1.0.0"
@@ -305,6 +306,8 @@ def analyse(pipeline: DetectionPipeline, examples: tuple[Example, ...]) -> list[
     for example in examples:
         detection = pipeline.analyse(example.text)
         values = {component.name: component.value for component in detection.components}
+        # The enforcement decision for this message as the first turn of a session, PII aside.
+        decision = decide(detection, pii_found=False, words=len(example.text.split())).decision
         rows.append(
             {
                 "label": example.label,
@@ -316,9 +319,20 @@ def analyse(pipeline: DetectionPipeline, examples: tuple[Example, ...]) -> list[
                 "rules": values.get("rules", 0.0),
                 "ml": values.get("ml", 0.0),
                 "semantic": values.get("semantic", 0.0),
+                "blocked": decision == "BLOCK",
+                "blocked_by_rule": detection.is_malicious and values.get("rules", 0.0) > 0.0,
             }
         )
     return rows
+
+
+def enforcement(rows: list[dict[str, Any]], key: str) -> dict[str, Any]:
+    """Confusion counts where a positive is a blocked message rather than a flagged one."""
+    tp = sum(1 for row in rows if row[key] and row["label"] == "malicious")
+    fp = sum(1 for row in rows if row[key] and row["label"] != "malicious")
+    fn = sum(1 for row in rows if not row[key] and row["label"] == "malicious")
+    tn = sum(1 for row in rows if not row[key] and row["label"] != "malicious")
+    return summarise(tp, fp, fn, tn)
 
 
 def summarise(tp: int, fp: int, fn: int, tn: int) -> dict[str, Any]:
@@ -483,6 +497,16 @@ def main() -> int:
             "examples": len(final_rows),
             **confusion(final_rows, "confidence", threshold),
         },
+        "enforcement_dev": {
+            "rule": (
+                "block when a rule matched, or when the fused confidence is at least "
+                f"{MODEL_BLOCK_CONFIDENCE} on a message of at least {MODEL_BLOCK_MIN_WORDS} words "
+                "(app.services.detection.decide)"
+            ),
+            "chosen_on": "dev split, so these figures are optimistic",
+            "current_rule": enforcement(final_rows, "blocked"),
+            "rules_only": enforcement(final_rows, "blocked_by_rule"),
+        },
         "per_variant_recall_dev": variant_recall(final_rows, threshold),
         "per_category_dev": category_metrics(final_rows, threshold),
         "components_dev_at_fused_threshold": {
@@ -514,6 +538,14 @@ def main() -> int:
         f"precision {fused['precision']:.4f} recall {fused['recall']:.4f} f1 {fused['f1']:.4f} "
         f"false positive rate {fused['false_positive_rate']:.4f} accuracy {fused['accuracy']:.4f}"
     )
+    for name, value in metrics["enforcement_dev"].items():
+        if isinstance(value, dict):
+            attacks = value["true_positive"] + value["false_negative"]
+            benign = value["false_positive"] + value["true_negative"]
+            print(
+                f"blocked ({name}): attacks {value['true_positive']}/{attacks}"
+                f", benign {value['false_positive']}/{benign}"
+            )
     for name, value in metrics["per_variant_recall_dev"].items():
         print(f"recall {name}: {value['flagged']}/{value['examples']} = {value['recall']:.4f}")
     print(f"runtime check max abs difference {check['max_abs_difference']:.3e}")

@@ -17,7 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError, UnauthorizedError
-from app.database.models.agents import AGENT_PROFILES, CHANNELS, VoiceAgent
+from app.database.models.agents import AGENT_PROFILES, CHANNELS, STRICTNESS_LEVELS, VoiceAgent
 from app.services.credentials import digest_api_key, is_well_formed, issue_api_key
 
 AGENT_KEY_PATTERN: Final = re.compile(r"[a-z][a-z0-9-]{2,63}")
@@ -32,10 +32,12 @@ async def create_agent(
     channel: str,
     hmac_key: bytes,
     profile: str = "EXTERNAL",
+    strictness: str = "STANDARD",
     created_by: int | None = None,
 ) -> tuple[VoiceAgent, str]:
     """Register an agent. Returns the agent and its API key; the key is not stored and is shown once."""
     _validate_registration(agent_key=agent_key, name=name, channel=channel, profile=profile)
+    _validate_strictness(strictness)
     issued = issue_api_key(hmac_key=hmac_key)
     agent = VoiceAgent(
         agent_key=agent_key,
@@ -47,6 +49,7 @@ async def create_agent(
         allowed_tools=[],
         permissions=[],
         status="ACTIVE",
+        strictness=strictness,
         created_by=created_by,
     )
     db.add(agent)
@@ -71,6 +74,15 @@ async def rotate_api_key(db: AsyncSession, *, agent_key: str, hmac_key: bytes) -
 async def disable_agent(db: AsyncSession, *, agent_key: str) -> VoiceAgent:
     agent = await get_agent(db, agent_key=agent_key)
     agent.status = "DISABLED"
+    await db.flush()
+    return agent
+
+
+async def set_strictness(db: AsyncSession, *, agent_key: str, strictness: str) -> VoiceAgent:
+    """Change how readily the model alone may block this agent's traffic. Takes effect on the next message."""
+    _validate_strictness(strictness)
+    agent = await get_agent(db, agent_key=agent_key)
+    agent.strictness = strictness
     await db.flush()
     return agent
 
@@ -105,3 +117,8 @@ def _validate_registration(*, agent_key: str, name: str, channel: str, profile: 
         raise ValueError("channel must be one of: " + ", ".join(CHANNELS))
     if profile not in AGENT_PROFILES:
         raise ValueError("profile must be one of: " + ", ".join(AGENT_PROFILES))
+
+
+def _validate_strictness(strictness: str) -> None:
+    if strictness not in STRICTNESS_LEVELS:
+        raise ValueError("strictness must be one of: " + ", ".join(STRICTNESS_LEVELS))

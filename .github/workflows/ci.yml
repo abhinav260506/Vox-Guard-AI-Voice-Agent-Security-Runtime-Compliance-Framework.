@@ -1,0 +1,86 @@
+# Runs on every push and pull request: backend lint and tests (unit and integration, against the same
+# PostgreSQL and Redis containers a developer runs), the generated-file drift checks, a dependency audit,
+# and the frontend typecheck, lint, tests and build.
+#
+# No secret is stored in the repository or in GitHub: scripts/bootstrap_local.py generates throwaway
+# passwords for each run, writes them to a git-ignored .env on the runner and never prints them.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.10"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r backend/requirements-dev.txt
+
+      - name: Lint
+        working-directory: backend
+        run: python -m ruff check . ../scripts ../clients
+
+      - name: Generated files are up to date
+        run: |
+          python scripts/generate_datasets.py --check
+          python scripts/export_dashboard_snapshot.py --check
+          python scripts/export_probe_results.py --check
+          python scripts/verify_traceability.py
+
+      - name: Unit tests
+        working-directory: backend
+        run: python -m pytest tests/unit -q
+
+      - name: Start PostgreSQL and Redis
+        run: |
+          python scripts/bootstrap_local.py
+          docker compose --env-file .env -f deployment/docker-compose.yml up -d --wait
+
+      - name: Integration tests
+        working-directory: backend
+        run: python -m pytest tests/integration -q
+
+      - name: Stop containers
+        if: always()
+        run: docker compose --env-file .env -f deployment/docker-compose.yml down -v
+
+      - name: Dependency audit
+        run: python -m pip_audit -r backend/requirements.txt
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build

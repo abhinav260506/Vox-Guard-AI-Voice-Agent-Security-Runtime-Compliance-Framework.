@@ -12,13 +12,27 @@ import asyncio
 import logging
 from typing import Annotated, Final
 
-from fastapi import APIRouter, Path, Query, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Path, Query, Request, Response
 
 from app.api.deps import AuthenticatedAgent, DbSession, enforce_ingest_limit, pii_key
+from app.core.config import Settings
 from app.core.errors import ServiceUnavailableError, UnsupportedMediaTypeError, ValidationFailedError
 from app.database.models.conversation import ConversationMessage, ConversationSession
-from app.schemas.conversations import MessageIn, MessageOut, MessagePage, OpenSessionRequest, SessionOut
-from app.services import conversations
+from app.database.models.detection import ThreatDetection
+from app.schemas.conversations import (
+    FeedbackIn,
+    FeedbackOut,
+    MessageIn,
+    MessageOut,
+    MessagePage,
+    OpenSessionRequest,
+    SessionOut,
+    ThreatOut,
+)
+from app.services import conversations, feedback
+from app.services.alerts import deliver
+from app.services.detection import threats_for
+from app.services.response import Alert, ResponsePolicy
 from app.services.speech import speech_package_installed, transcribe_wav
 
 router = APIRouter(prefix="/v1/sessions", tags=["sessions"])
@@ -29,6 +43,7 @@ MAX_INT32: Final = 2_147_483_647
 MAX_PAGE_SIZE: Final = 200
 
 SessionId = Annotated[int, Path(ge=1, le=MAX_BIGINT)]
+SequenceNo = Annotated[int, Path(ge=1, le=MAX_INT32)]
 AfterSequence = Annotated[int, Query(ge=0, le=MAX_INT32)]
 PageSize = Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)]
 
@@ -72,11 +87,12 @@ async def post_message(
     session_id: SessionId,
     payload: MessageIn,
     request: Request,
+    background: BackgroundTasks,
     db: DbSession,
     agent: AuthenticatedAgent,
 ) -> MessageOut:
     await enforce_ingest_limit(request, agent)
-    message = await conversations.append_message(
+    message, alerts = await conversations.append_message(
         db,
         agent=agent,
         session_id=session_id,
@@ -87,9 +103,13 @@ async def post_message(
         source_type="TEXT",
         pii_key=pii_key(request),
         pipeline=request.app.state.detection_pipeline,
+        response_policy=response_policy(request.app.state.settings),
     )
     await db.commit()
-    return _message_out(message)
+    schedule_alerts(request.app.state.settings, background, alerts)
+    threats = await threats_for(db, [message.id])
+    status = (await conversations.get_visible_session(db, agent=agent, session_id=session_id)).status
+    return _message_out(message, threats.get(message.id), session_status=status)
 
 
 @router.get(
@@ -107,7 +127,10 @@ async def list_messages(
     items, next_after = await conversations.list_messages(
         db, agent=agent, session_id=session_id, after=after, limit=limit
     )
-    return MessagePage(items=[_message_out(item) for item in items], next_after=next_after)
+    threats = await threats_for(db, [item.id for item in items])
+    return MessagePage(
+        items=[_message_out(item, threats.get(item.id)) for item in items], next_after=next_after
+    )
 
 
 @router.post("/{session_id}/close", response_model=SessionOut, summary="Close a session. Idempotent.")
@@ -132,6 +155,7 @@ async def close_session(
 async def post_audio(
     session_id: SessionId,
     request: Request,
+    background: BackgroundTasks,
     db: DbSession,
     agent: AuthenticatedAgent,
 ) -> MessageOut:
@@ -152,7 +176,7 @@ async def post_audio(
     if not transcript.strip():
         raise ValidationFailedError("No speech was recognised in the audio.")
 
-    message = await conversations.append_message(
+    message, alerts = await conversations.append_message(
         db,
         agent=agent,
         session_id=session_id,
@@ -163,9 +187,65 @@ async def post_audio(
         source_type="STT",
         pii_key=pii_key(request),
         pipeline=request.app.state.detection_pipeline,
+        response_policy=response_policy(request.app.state.settings),
     )
     await db.commit()
-    return _message_out(message)
+    schedule_alerts(request.app.state.settings, background, alerts)
+    threats = await threats_for(db, [message.id])
+    status = (await conversations.get_visible_session(db, agent=agent, session_id=session_id)).status
+    return _message_out(message, threats.get(message.id), session_status=status)
+
+
+@router.put(
+    "/{session_id}/messages/{sequence_no}/feedback",
+    response_model=FeedbackOut,
+    summary="Record a reviewer's verdict on a message: CORRECT, FALSE_POSITIVE or MISSED_THREAT.",
+)
+async def put_feedback(
+    session_id: SessionId,
+    sequence_no: SequenceNo,
+    payload: FeedbackIn,
+    request: Request,
+    db: DbSession,
+    agent: AuthenticatedAgent,
+) -> FeedbackOut:
+    await enforce_ingest_limit(request, agent)
+    row, message = await feedback.record_feedback(
+        db,
+        agent=agent,
+        session_id=session_id,
+        sequence_no=sequence_no,
+        label=payload.label,
+        category=payload.category,
+    )
+    await db.commit()
+    return FeedbackOut(
+        message_id=message.id, sequence_no=message.sequence_no, label=row.label, category=row.category
+    )
+
+
+def response_policy(settings: Settings) -> ResponsePolicy:
+    return ResponsePolicy(
+        quarantine_on_critical=settings.quarantine_on_critical,
+        quarantine_after_blocks=settings.quarantine_after_blocks,
+    )
+
+
+def schedule_alerts(settings: Settings, background: BackgroundTasks, alerts: list[Alert]) -> None:
+    """Send new-incident alerts after the response, when a webhook is configured."""
+    if alerts and settings.alert_webhook_url:
+        background.add_task(send_alerts, settings, alerts)
+
+
+async def send_alerts(settings: Settings, alerts: list[Alert]) -> None:
+    if not alerts or not settings.alert_webhook_url:
+        return
+    secret = settings.alert_webhook_secret
+    await deliver(
+        alerts,
+        url=settings.alert_webhook_url,
+        secret=None if secret is None else secret.get_secret_value().encode("utf-8"),
+    )
 
 
 def _media_type(request: Request) -> str:
@@ -187,7 +267,9 @@ def _session_out(conversation: ConversationSession) -> SessionOut:
     )
 
 
-def _message_out(message: ConversationMessage) -> MessageOut:
+def _message_out(
+    message: ConversationMessage, threat: ThreatDetection | None, *, session_status: str | None = None
+) -> MessageOut:
     return MessageOut(
         id=message.id,
         sequence_no=message.sequence_no,
@@ -199,4 +281,12 @@ def _message_out(message: ConversationMessage) -> MessageOut:
         decision=message.decision,
         pii_count=message.pii_count,
         occurred_at=message.occurred_at,
+        threat=None if threat is None else ThreatOut(
+            category=threat.category,
+            severity=threat.severity,
+            confidence=float(threat.confidence),
+            rule_ids=list(threat.rule_ids),
+            explanation=threat.explanation,
+        ),
+        session_status=session_status,
     )

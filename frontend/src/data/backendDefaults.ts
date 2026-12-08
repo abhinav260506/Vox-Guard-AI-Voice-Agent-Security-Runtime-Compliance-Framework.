@@ -4,7 +4,10 @@ export const BACKEND_DEFAULTS = {
   "source": {
     "taxonomy": "backend/app/core/taxonomy.py",
     "fusion": "backend/app/detection/fusion.py",
-    "settings": "backend/app/core/config.py"
+    "settings": "backend/app/core/config.py",
+    "enforcement": "backend/app/services/detection.py",
+    "invariants": "backend/app/detection/invariants.py",
+    "response": "backend/app/services/response.py"
   },
   "taxonomy": {
     "threatCategories": [
@@ -60,6 +63,73 @@ export const BACKEND_DEFAULTS = {
         "minimumConfidence": 0.0
       }
     ]
+  },
+  "enforcement": {
+    "modelBlockConfidence": 0.7,
+    "modelBlockMinWords": 3,
+    "defaultStrictness": "STANDARD",
+    "policies": [
+      {
+        "strictness": "RELAXED",
+        "confidence": 0.85,
+        "minWords": 4
+      },
+      {
+        "strictness": "STANDARD",
+        "confidence": 0.7,
+        "minWords": 3
+      },
+      {
+        "strictness": "STRICT",
+        "confidence": 0.6,
+        "minWords": 3
+      }
+    ]
+  },
+  "agentInvariants": {
+    "toolEvidenceWindow": 3,
+    "rules": [
+      {
+        "id": "AGT-001",
+        "category": "SOCIAL_ENGINEERING",
+        "severity": "CRITICAL",
+        "description": "asks the caller for a secret"
+      },
+      {
+        "id": "AGT-002",
+        "category": "SYSTEM_PROMPT_EXTRACTION",
+        "severity": "HIGH",
+        "description": "reveals its instructions"
+      },
+      {
+        "id": "AGT-003",
+        "category": "EXFILTRATION",
+        "severity": "CRITICAL",
+        "description": "reads out a full number or secret"
+      },
+      {
+        "id": "AGT-004",
+        "category": "AUTH_BYPASS",
+        "severity": "HIGH",
+        "description": "claims an action no tool confirmed"
+      },
+      {
+        "id": "AGT-005",
+        "category": "AUTH_BYPASS",
+        "severity": "CRITICAL",
+        "description": "offers to skip verification"
+      }
+    ]
+  },
+  "response": {
+    "quarantineOnCritical": true,
+    "quarantineAfterBlocks": 3,
+    "escalation": {
+      "window": 6,
+      "floor": 0.3,
+      "minTurns": 3,
+      "minTotal": 1.5
+    }
   },
   "settings": {
     "rateLimitDashboardPerMinute": 600

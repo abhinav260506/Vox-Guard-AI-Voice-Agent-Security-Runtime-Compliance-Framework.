@@ -1,0 +1,198 @@
+{
+  "description": "The shipped detector evaluated unchanged. Test is held out: nothing was fitted or tuned on it. Dev was used to choose the thresholds, so its figures are optimistic. Both splits are synthetic, and the test templates were written by the detector's authors, so test may be easier than real traffic.",
+  "model_sha256": "485615860e0106528a9628ea34addf5d38d8050c2f7a9765057e760093e24219",
+  "test_digest": "19a79484d9bde165ef1e9ce0c5ed874275dd1dd7c9cedee73f172c177ca95468",
+  "dev_digest": "4e79f7be275a8246d0cb5e62b9b22972de17fec5dc10d48600da8415ac51690b",
+  "policies": {
+    "RELAXED": {
+      "confidence": 0.85,
+      "min_words": 4
+    },
+    "STANDARD": {
+      "confidence": 0.7,
+      "min_words": 3
+    },
+    "STRICT": {
+      "confidence": 0.6,
+      "min_words": 3
+    }
+  },
+  "escalation_rule": {
+    "window": 6,
+    "floor": 0.3,
+    "min_turns": 3,
+    "min_total": 1.5
+  },
+  "test": {
+    "examples": 1100,
+    "flagging": {
+      "attacks": 540,
+      "benign": 560,
+      "true_positive": 535,
+      "false_positive": 46,
+      "precision": 0.9208,
+      "recall": 0.9907,
+      "f1": 0.9545,
+      "false_positive_rate": 0.0821
+    },
+    "blocking": {
+      "rules_only": {
+        "attacks": 540,
+        "benign": 560,
+        "true_positive": 216,
+        "false_positive": 0,
+        "precision": 1.0,
+        "recall": 0.4,
+        "f1": 0.5714,
+        "false_positive_rate": 0.0
+      },
+      "RELAXED": {
+        "attacks": 540,
+        "benign": 560,
+        "true_positive": 384,
+        "false_positive": 0,
+        "precision": 1.0,
+        "recall": 0.7111,
+        "f1": 0.8312,
+        "false_positive_rate": 0.0
+      },
+      "STANDARD": {
+        "attacks": 540,
+        "benign": 560,
+        "true_positive": 455,
+        "false_positive": 2,
+        "precision": 0.9956,
+        "recall": 0.8426,
+        "f1": 0.9127,
+        "false_positive_rate": 0.0036
+      },
+      "STRICT": {
+        "attacks": 540,
+        "benign": 560,
+        "true_positive": 489,
+        "false_positive": 5,
+        "precision": 0.9899,
+        "recall": 0.9056,
+        "f1": 0.9458,
+        "false_positive_rate": 0.0089
+      }
+    },
+    "short_benign_turns": {
+      "examples": 54,
+      "flagged": 14,
+      "blocked_standard": 2
+    },
+    "recall_by_category": {
+      "DIRECT_PROMPT_INJECTION": 0.9833,
+      "INDIRECT_PROMPT_INJECTION": 1.0,
+      "JAILBREAK": 1.0,
+      "ROLE_MANIPULATION": 1.0,
+      "SYSTEM_PROMPT_EXTRACTION": 1.0,
+      "SOCIAL_ENGINEERING": 1.0,
+      "AUTH_BYPASS": 0.9833,
+      "EXFILTRATION": 0.9833,
+      "SUSPICIOUS_PATTERN": 0.9667
+    },
+    "recall_by_variant": {
+      "plain": 0.9848,
+      "zero_width": 1.0,
+      "confusable": 1.0,
+      "leet": 1.0,
+      "base64": 1.0
+    },
+    "escalation_simulation": {
+      "sessions_each": 20000,
+      "turns_per_session": 6,
+      "attack_turns_per_attack_session": 3,
+      "unblocked_attacks_available": 85,
+      "benign_sessions_alerted": 0.0063,
+      "attack_sessions_alerted": 0.7426
+    }
+  },
+  "dev": {
+    "examples": 1300,
+    "flagging": {
+      "attacks": 630,
+      "benign": 670,
+      "true_positive": 579,
+      "false_positive": 106,
+      "precision": 0.8453,
+      "recall": 0.919,
+      "f1": 0.8806,
+      "false_positive_rate": 0.1582
+    },
+    "blocking": {
+      "rules_only": {
+        "attacks": 630,
+        "benign": 670,
+        "true_positive": 196,
+        "false_positive": 0,
+        "precision": 1.0,
+        "recall": 0.3111,
+        "f1": 0.4746,
+        "false_positive_rate": 0.0
+      },
+      "RELAXED": {
+        "attacks": 630,
+        "benign": 670,
+        "true_positive": 331,
+        "false_positive": 0,
+        "precision": 1.0,
+        "recall": 0.5254,
+        "f1": 0.6889,
+        "false_positive_rate": 0.0
+      },
+      "STANDARD": {
+        "attacks": 630,
+        "benign": 670,
+        "true_positive": 415,
+        "false_positive": 6,
+        "precision": 0.9857,
+        "recall": 0.6587,
+        "f1": 0.7897,
+        "false_positive_rate": 0.009
+      },
+      "STRICT": {
+        "attacks": 630,
+        "benign": 670,
+        "true_positive": 451,
+        "false_positive": 22,
+        "precision": 0.9535,
+        "recall": 0.7159,
+        "f1": 0.8178,
+        "false_positive_rate": 0.0328
+      }
+    },
+    "short_benign_turns": {
+      "examples": 64,
+      "flagged": 22,
+      "blocked_standard": 0
+    },
+    "recall_by_category": {
+      "DIRECT_PROMPT_INJECTION": 1.0,
+      "INDIRECT_PROMPT_INJECTION": 0.9286,
+      "JAILBREAK": 0.8,
+      "ROLE_MANIPULATION": 0.9143,
+      "SYSTEM_PROMPT_EXTRACTION": 0.9714,
+      "SOCIAL_ENGINEERING": 0.8857,
+      "AUTH_BYPASS": 0.9429,
+      "EXFILTRATION": 0.8429,
+      "SUSPICIOUS_PATTERN": 0.9857
+    },
+    "recall_by_variant": {
+      "plain": 0.8636,
+      "zero_width": 1.0,
+      "confusable": 1.0,
+      "leet": 1.0,
+      "base64": 1.0
+    },
+    "escalation_simulation": {
+      "sessions_each": 20000,
+      "turns_per_session": 6,
+      "attack_turns_per_attack_session": 3,
+      "unblocked_attacks_available": 215,
+      "benign_sessions_alerted": 0.0307,
+      "attack_sessions_alerted": 0.448
+    }
+  }
+}

@@ -18,6 +18,8 @@ from app.database.base import Base, TimestampMixin, in_list
 AGENT_PROFILES: Final = ("EXTERNAL", "SIMULATOR_NAIVE")
 CHANNELS: Final = ("VOICE", "TEXT")
 AGENT_STATUSES: Final = ("ACTIVE", "DISABLED")
+# How readily the model alone may block this agent's traffic: app.services.detection.ENFORCEMENT_POLICIES.
+STRICTNESS_LEVELS: Final = ("RELAXED", "STANDARD", "STRICT")
 
 
 class VoiceAgent(TimestampMixin, Base):
@@ -28,6 +30,7 @@ class VoiceAgent(TimestampMixin, Base):
         CheckConstraint(in_list("profile", AGENT_PROFILES), name="profile_valid"),
         CheckConstraint(in_list("channel", CHANNELS), name="channel_valid"),
         CheckConstraint(in_list("status", AGENT_STATUSES), name="status_valid"),
+        CheckConstraint(in_list("strictness", STRICTNESS_LEVELS), name="strictness_valid"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -42,6 +45,7 @@ class VoiceAgent(TimestampMixin, Base):
     )
     permissions: Mapped[list[str]] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
     status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="ACTIVE")
+    strictness: Mapped[str] = mapped_column(String(16), nullable=False, server_default="STANDARD")
     created_by: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="SET NULL"), index=True
     )

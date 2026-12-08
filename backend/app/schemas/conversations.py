@@ -9,7 +9,9 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationInfo, field_validator
+
+from app.core.taxonomy import THREAT_CATEGORIES
 
 SESSION_REF_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$"
 SPEAKER_LABEL_PATTERN = r"^[A-Za-z][A-Za-z0-9 _-]{0,63}$"
@@ -53,6 +55,16 @@ class SessionOut(BaseModel):
     ended_at: datetime | None
 
 
+class ThreatOut(BaseModel):
+    """What the detector found in a flagged message. Holds no message text."""
+
+    category: str
+    severity: str
+    confidence: float
+    rule_ids: list[str]
+    explanation: str
+
+
 class MessageOut(BaseModel):
     id: int
     sequence_no: int
@@ -64,6 +76,62 @@ class MessageOut(BaseModel):
     decision: str
     pii_count: int
     occurred_at: datetime
+    # The fused detection when the message was flagged, else None. A flagged message is not always blocked:
+    # see app.services.detection.decide.
+    threat: ThreatOut | None = None
+    # The session's status after this message, on the response to a new message only. QUARANTINED means the
+    # automatic response locked the session: end or hand over the call (app.services.response).
+    session_status: str | None = None
+
+
+class CheckOut(BaseModel):
+    """The verdict on text that was checked but not stored (POST .../check and the stream endpoint)."""
+
+    stored: bool = False
+    decision: str
+    detection_status: str
+    content: str  # the redacted text
+    pii_count: int
+    threat: ThreatOut | None = None
+    latency_ms: float
+
+
+class FeedbackIn(_RequestModel):
+    """A reviewer's verdict on one message. ``category`` is for MISSED_THREAT only."""
+
+    label: Literal["CORRECT", "FALSE_POSITIVE", "MISSED_THREAT"]
+    category: Literal[THREAT_CATEGORIES] | None = None  # type: ignore[valid-type]
+
+    @field_validator("category")
+    @classmethod
+    def _check_category(cls, value: str | None, info: ValidationInfo) -> str | None:
+        if value is not None and info.data.get("label") != "MISSED_THREAT":
+            raise ValueError("a category is given only with MISSED_THREAT")
+        return value
+
+
+class FeedbackOut(BaseModel):
+    message_id: int
+    sequence_no: int
+    label: str
+    category: str | None
+
+
+class IncidentOut(BaseModel):
+    incident_ref: str
+    session_id: int | None
+    title: str
+    summary: str
+    category: str
+    severity: str
+    status: str
+    event_count: int
+    first_seen_at: datetime
+    last_seen_at: datetime
+
+
+class IncidentPage(BaseModel):
+    items: list[IncidentOut]
 
 
 class MessagePage(BaseModel):

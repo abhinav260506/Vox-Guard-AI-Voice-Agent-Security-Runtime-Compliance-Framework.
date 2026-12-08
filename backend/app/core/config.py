@@ -82,6 +82,12 @@ class Settings(BaseSettings):
     siem_hec_url: str | None = None
     siem_hec_token: SecretStr | None = None
 
+    # Automatic response (app.services.response) and incident alerts (app.services.alerts).
+    quarantine_on_critical: bool = True
+    quarantine_after_blocks: int = Field(default=3, ge=1, le=1000)
+    alert_webhook_url: str | None = None
+    alert_webhook_secret: SecretStr | None = None
+
     retention_message_days: int = Field(default=30, ge=1, le=3650)
     retention_operational_days: int = Field(default=90, ge=1, le=3650)
 
@@ -144,6 +150,19 @@ class Settings(BaseSettings):
                 raise ConfigurationError("VOXGUARD_SIEM_HEC_URL must be an http or https URL")
             if self.env is Environment.PRODUCTION and hec.scheme != "https":
                 raise ConfigurationError("VOXGUARD_SIEM_HEC_URL must use https in production")
+
+        if self.alert_webhook_secret is not None:
+            validate_secret("VOXGUARD_ALERT_WEBHOOK_SECRET", self.alert_webhook_secret)
+        if self.alert_webhook_url:
+            hook = urlsplit(self.alert_webhook_url)
+            if hook.scheme not in ("http", "https") or not hook.hostname:
+                raise ConfigurationError("VOXGUARD_ALERT_WEBHOOK_URL must be an http or https URL")
+            if self.env is Environment.PRODUCTION and hook.scheme != "https":
+                raise ConfigurationError("VOXGUARD_ALERT_WEBHOOK_URL must use https in production")
+            if self.env is Environment.PRODUCTION and self.alert_webhook_secret is None:
+                raise ConfigurationError(
+                    "VOXGUARD_ALERT_WEBHOOK_SECRET is required with a webhook in production"
+                )
         return self
 
 

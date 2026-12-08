@@ -1,6 +1,8 @@
-// The nine dashboard pages required by Phase 12 (docs/implementation_plan.md).
+// The nine dashboard pages required by Phase 12 (docs/implementation_plan.md), plus the Playground,
+// where a user sends their own text or audio through the running backend.
 export const NAV_ITEMS = [
   { key: 'overview', path: '/', label: 'Overview' },
+  { key: 'playground', path: '/playground', label: 'Playground' },
   { key: 'live', path: '/live', label: 'Live Monitoring' },
   { key: 'threats', path: '/threats', label: 'Threat Intelligence' },
   { key: 'injection', path: '/prompt-injection', label: 'Prompt Injection Analysis' },

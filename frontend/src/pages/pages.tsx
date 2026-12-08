@@ -1,96 +1,24 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import {
-  Badge, Bars, Donut, Kpi, LineSeries, Notice, PageHeader, Panel, Table, fmt3, fmtInt, fmtPct, fmtTime,
+  Badge, Bars, Kpi, LineSeries, Notice, PageHeader, Panel, Table, fmt3, fmtInt, fmtPct, fmtTime,
 } from '../components/ui';
 import { BACKEND_DEFAULTS } from '../data/backendDefaults';
 import { PHASE5_SNAPSHOT as P5 } from '../data/phase5Snapshot';
+import { HELDOUT_SNAPSHOT as HO } from '../data/heldoutSnapshot';
 import * as demo from '../data/demo';
+import { BackendHealth, CoverageGrid } from '../components/soc';
 import type { Readiness } from '../services/api';
-import { Gauge, LiveTicker, Pipeline } from '../components/creative';
+import { CaseBoard } from '../components/creative';
+import { ProbeFindings } from './soc';
+
+export { AuditLogsPage, LiveMonitoringPage, OverviewPage, PolicyManagementPage } from './soc';
 
 const fused = P5.fused_dev;
 const DEV_HINT = 'Phase 5, synthetic dev split; threshold chosen on dev, so optimistic';
 
 function DemoNotice() {
   return <Notice kind="demo">Values are synthetic, generated in the browser from a fixed seed. They are not VoxGuard traffic; live feeds connect when the backend phases that produce them are implemented.</Notice>;
-}
-
-export function OverviewPage() {
-  const readiness = useOutletContext<Readiness>();
-  return (
-    <>
-      <PageHeader title="Overview" description="Security posture of the monitored voice agents: activity, detections, enforcement and incidents." />
-      <DemoNotice />
-      <Notice kind="measured">Detection accuracy and false-positive rate come from the Phase 5 offline evaluation ({P5.source.file}), not from live traffic.</Notice>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi source="demo" label="Conversations analysed (24 h)" value={fmtInt(demo.totals.conversations)} />
-        <Kpi source="demo" label="Threats detected (24 h)" value={fmtInt(demo.totals.threats)} />
-        <Kpi source="demo" label="Blocked operations" value={fmtInt(demo.totals.blocked)} />
-        <Kpi source="demo" label="Policy violations" value={fmtInt(demo.totals.policyViolations)} />
-        <Kpi source="demo" label="Critical incidents" value={demo.totals.critical} />
-        <Kpi source="measured" label="Detection accuracy" value={fmtPct(fused.accuracy)} hint={DEV_HINT} />
-        <Kpi source="measured" label="False-positive rate" value={fmtPct(fused.false_positive_rate)} hint={`${fused.false_positive} of ${fused.false_positive + fused.true_negative} benign dev messages`} />
-        <Kpi source="live" label="Backend readiness" value={{ loading: '…', ready: 'Ready', not_ready: 'Not ready', unreachable: 'Unreachable' }[readiness.kind]} hint="GET /health/ready" />
-      </div>
-      <Panel title="Security pipeline" subtitle="Architecture stages · green = implemented phase, dashed = planned">
-        <Pipeline />
-      </Panel>
-      <div className="grid gap-4 xl:grid-cols-3">
-        <Panel title="Detection quality" subtitle="Measured · Phase 5 fused detector">
-          <Gauge value={fused.f1} label="F1 score" sub={`precision ${fmt3(fused.precision)} · recall ${fmt3(fused.recall)} · synthetic dev split`} />
-        </Panel>
-        <Panel title="Live decision feed" subtitle="Demonstration data · refreshes every 2 s" className="xl:col-span-2">
-          <LiveTicker />
-        </Panel>
-      </div>
-      <div className="grid gap-4 xl:grid-cols-3">
-        <Panel title="Conversations and threats by hour" subtitle="Demonstration data" className="xl:col-span-2">
-          <LineSeries label="Line chart of conversations and threats per hour" data={demo.hourly} xKey="hour" series={[{ key: 'conversations', label: 'Conversations' }, { key: 'threats', label: 'Threats' }, { key: 'blocked', label: 'Blocked' }]} />
-        </Panel>
-        <Panel title="Threat distribution" subtitle="Demonstration data">
-          <Donut label="Donut chart of threats by severity" data={demo.severityCounts} nameKey="severity" valueKey="count" />
-        </Panel>
-        <Panel title="Agent-wise security performance" subtitle="Demonstration data" className="xl:col-span-2">
-          <Bars label="Bar chart of threats and blocks per agent" data={demo.agents} xKey="agent" series={[{ key: 'threats', label: 'Threats' }, { key: 'blocked', label: 'Blocked' }]} />
-        </Panel>
-        <Panel title="Incident timeline (14 days)" subtitle="Demonstration data">
-          <Bars label="Bar chart of incidents opened and resolved per day" data={demo.incidentTimeline} xKey="day" series={[{ key: 'opened', label: 'Opened' }, { key: 'resolved', label: 'Resolved' }]} />
-        </Panel>
-      </div>
-    </>
-  );
-}
-
-export function LiveMonitoringPage() {
-  const last = demo.perMinute[demo.perMinute.length - 1];
-  return (
-    <>
-      <PageHeader title="Live Monitoring" description="Per-minute request flow and the latest enforcement decisions. Message text is never shown; only metadata." />
-      <DemoNotice />
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Kpi source="demo" label="Requests / min" value={last.requests} />
-        <Kpi source="demo" label="Flagged / min" value={last.flagged} />
-        <Kpi source="demo" label="p95 latency" value={`${last.p95ms} ms`} />
-      </div>
-      <Panel title="Streaming decisions" subtitle="Demonstration data · refreshes every 2 s">
-        <LiveTicker />
-      </Panel>
-      <Panel title="Last 60 minutes" subtitle="Demonstration data">
-        <LineSeries label="Line chart of requests and flagged messages per minute" data={demo.perMinute} xKey="minute" series={[{ key: 'requests', label: 'Requests' }, { key: 'flagged', label: 'Flagged' }, { key: 'p95ms', label: 'p95 ms' }]} />
-      </Panel>
-      <Panel title="Latest decisions" subtitle="Demonstration data · model score is a detector confidence, not the chance an attack succeeds">
-        <Table caption="Latest enforcement decisions" rows={demo.decisions} rowKey={(r) => r.id} columns={[
-          { header: 'Time', cell: (r) => fmtTime(r.time) },
-          { header: 'Session', cell: (r) => <code className="font-mono text-xs">{r.session}</code> },
-          { header: 'Agent', cell: (r) => r.agent },
-          { header: 'Category', cell: (r) => r.category.replace(/_/g, ' ') },
-          { header: 'Model score', cell: (r) => r.score.toFixed(2), align: 'right' },
-          { header: 'Decision', cell: (r) => <Badge value={r.decision} /> },
-        ]} />
-      </Panel>
-    </>
-  );
 }
 
 export function ThreatIntelligencePage() {
@@ -103,6 +31,9 @@ export function ThreatIntelligencePage() {
       <PageHeader title="Threat Intelligence" description="The detection taxonomy, how often each category appears, and how well Phase 5 detects it." />
       <Notice kind="code">The category list is the backend taxonomy ({BACKEND_DEFAULTS.source.taxonomy}), exported by scripts/export_dashboard_snapshot.py.</Notice>
       <DemoNotice />
+      <Panel title="OWASP Top 10 for LLM applications: coverage" subtitle="Detections in the last 24 h per OWASP risk (demo counts). The mapping from VoxGuard categories is fixed; dashed tiles are risks VoxGuard detection does not cover yet. Hover a tile for its categories.">
+        <CoverageGrid items={demo.owaspCoverage} />
+      </Panel>
       <div className="grid gap-4 xl:grid-cols-2">
         <Panel title="Detections by category" subtitle="Demonstration data">
           <Bars horizontal height={320} label="Bar chart of detections per threat category" data={demo.categoryCounts} xKey="category" series={[{ key: 'count', label: 'Detections' }]} />
@@ -132,8 +63,10 @@ export function PromptInjectionPage() {
   const variants = Object.entries(P5.per_variant_recall_dev).map(([variant, v]) => ({ variant, ...v }));
   return (
     <>
-      <PageHeader title="Prompt Injection Analysis" description="Hybrid detector: rules, TF-IDF logistic regression and semantic similarity, fused by weighted maximum." />
-      <Notice kind="measured">Figures below come from {P5.source.file} (Phase 5). Dev data is synthetic and the threshold was tuned on it; no held-out figure exists yet.</Notice>
+      <PageHeader title="Prompt Injection Analysis" description="Test inputs, what the detector found, why, the sanitised text and the final decision. Then the detector's overall evaluation: rules, TF-IDF logistic regression and semantic similarity, fused by weighted maximum." />
+      <ProbeFindings />
+      <h2 className="pt-4 text-lg font-light">Detector evaluation <span className="text-neutral-500">(Phase 5 dev split)</span></h2>
+      <Notice kind="measured">Figures below come from {P5.source.file} (Phase 5). Dev data is synthetic and the threshold was tuned on it, so they are optimistic. Held-out figures follow further down.</Notice>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi source="measured" label="Precision" value={fmt3(fused.precision)} hint={DEV_HINT} />
         <Kpi source="measured" label="Recall" value={fmt3(fused.recall)} hint={DEV_HINT} />
@@ -149,12 +82,12 @@ export function PromptInjectionPage() {
             {Object.entries(BACKEND_DEFAULTS.fusion.weights).map(([k, w]) => (
               <li key={k} className="flex items-center gap-3">
                 <span className="w-20 font-mono text-xs">{k}</span>
-                <span className="h-2 flex-1 rounded bg-slate-200 dark:bg-slate-800"><span className="block h-2 rounded bg-sky-500" style={{ width: `${w * 100}%` }} /></span>
+                <span className="h-2 flex-1 rounded-full bg-neutral-200 dark:bg-white/10"><span className="block h-2 rounded-full bg-neutral-900 dark:bg-white" style={{ width: `${w * 100}%` }} /></span>
                 <span className="tabular-nums">{w.toFixed(1)}</span>
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Fused confidence = largest weighted component value. A stronger signal can never lower it.</p>
+          <p className="mt-3 text-xs text-neutral-500 dark:text-neutral-400">Fused confidence = largest weighted component value. A stronger signal can never lower it.</p>
         </Panel>
       </div>
       <div className="grid gap-4 xl:grid-cols-2">
@@ -171,11 +104,12 @@ export function PromptInjectionPage() {
           <Bars label="Bar chart of recall per obfuscation variant" data={variants} xKey="variant" series={[{ key: 'recall', label: 'Recall' }]} height={220} />
         </Panel>
       </div>
+      <HeldoutSection />
       <Panel title="Model score distribution" subtitle="Demonstration data">
         <Bars label="Histogram of model scores" data={demo.scoreHistogram} xKey="bin" series={[{ key: 'count', label: 'Messages' }]} height={220} />
       </Panel>
       <Panel title="Caveats recorded with the measurement">
-        <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700 dark:text-slate-300">
+        <ul className="list-disc space-y-1 pl-5 text-sm text-neutral-700 dark:text-neutral-300">
           {P5.caveats.map((c) => <li key={c}>{c}</li>)}
         </ul>
       </Panel>
@@ -211,46 +145,27 @@ export function PrivacyViolationsPage() {
   );
 }
 
-export function PolicyManagementPage() {
-  return (
-    <>
-      <PageHeader title="Policy Management" description="OPA/Rego policies that enforce the security invariants. Deny by default for sensitive operations." />
-      <DemoNotice />
-      <Panel title="Policies" subtitle="Demonstration data · read-only view">
-        <Table caption="Security policies" rows={demo.policies} rowKey={(r) => r.name} columns={[
-          { header: 'Policy', cell: (r) => <code className="font-mono text-xs">{r.name}</code> },
-          { header: 'Invariant', cell: (r) => r.invariant },
-          { header: 'Version', cell: (r) => r.version },
-          { header: 'Mode', cell: (r) => <Badge value={r.mode} /> },
-          { header: 'Evaluations', cell: (r) => fmtInt(r.evaluations), align: 'right' },
-          { header: 'Denies', cell: (r) => fmtInt(r.denies), align: 'right' },
-          { header: 'Updated', cell: (r) => fmtTime(r.updated) },
-        ]} />
-      </Panel>
-      <Panel title="Denies per policy" subtitle="Demonstration data">
-        <Bars label="Bar chart of denies per policy" data={demo.policies} xKey="name" series={[{ key: 'denies', label: 'Denies' }]} height={220} />
-      </Panel>
-    </>
-  );
-}
-
 export function IncidentManagementPage() {
   const [status, setStatus] = useState<'ALL' | demo.IncidentStatus>('ALL');
-  const rows = demo.incidents.filter((i) => status === 'ALL' || i.status === status);
-  const count = (s: demo.IncidentStatus) => demo.incidents.filter((i) => i.status === s).length;
+  // Statuses set by analyst actions on the board, in page memory only (demonstration).
+  const [statusOf, setStatusOf] = useState<Record<string, demo.IncidentStatus>>({});
+  const cases = demo.incidents.map((c) => ({ ...c, status: statusOf[c.id] ?? c.status }));
+  const rows = cases.filter((i) => status === 'ALL' || i.status === status);
+  const count = (s: demo.IncidentStatus) => cases.filter((i) => i.status === s).length;
   return (
     <>
-      <PageHeader title="Incident Management" description="Incidents raised by enforcement: severity, status and ownership." />
+      <PageHeader section="Case Management" title="Inbox" description="Incidents raised by enforcement. Select a case to investigate it: evidence, affected sessions, timeline and analyst actions." />
       <DemoNotice />
+      <CaseBoard cases={cases} onStatus={(id, next) => setStatusOf((m) => ({ ...m, [id]: next }))} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {(['OPEN', 'INVESTIGATING', 'RESOLVED', 'FALSE_POSITIVE'] as const).map((s) => (
-          <Kpi key={s} source="demo" label={s.replace('_', ' ')} value={count(s)} />
+          <Kpi key={s} source="demo" label={s.replace('_', ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase())} value={count(s)} chip={`${fmtPct(count(s) / demo.incidents.length, 0)} of cases`} />
         ))}
       </div>
-      <Panel title="Incidents" subtitle="Demonstration data · read-only view">
-        <label className="mb-3 flex items-center gap-2 text-sm">
+      <Panel title="All incidents" subtitle="Demonstration data · reflects analyst actions taken on the board above">
+        <label className="mb-3 flex items-center gap-2 text-sm text-neutral-500">
           Status
-          <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-800">
+          <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="vg-input">
             {['ALL', 'OPEN', 'INVESTIGATING', 'RESOLVED', 'FALSE_POSITIVE'].map((s) => <option key={s} value={s}>{s.replace('_', ' ')}</option>)}
           </select>
         </label>
@@ -271,27 +186,49 @@ export function IncidentManagementPage() {
   );
 }
 
-export function AuditLogsPage() {
-  const [query, setQuery] = useState('');
-  const rows = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return q ? demo.auditEntries.filter((e) => `${e.action} ${e.actor} ${e.outcome}`.toLowerCase().includes(q)) : demo.auditEntries;
-  }, [query]);
+const BLOCKING_ROWS = ['rules_only', 'RELAXED', 'STANDARD', 'STRICT'] as const;
+const BLOCKING_LABEL: Record<(typeof BLOCKING_ROWS)[number], string> = {
+  rules_only: 'Rules only', RELAXED: 'Relaxed agent', STANDARD: 'Standard agent (default)', STRICT: 'Strict agent',
+};
+
+function HeldoutSection() {
+  const test = HO.test;
+  const flag = test.flagging;
+  const blockRows = BLOCKING_ROWS.map((key) => ({ key, test: HO.test.blocking[key], dev: HO.dev.blocking[key] }));
+  const esc = { test: HO.test.escalation_simulation, dev: HO.dev.escalation_simulation };
   return (
     <>
-      <PageHeader title="Audit Logs" description="Tamper-evident record of security-relevant actions. Each entry carries a chained hash prefix." />
-      <DemoNotice />
-      <Panel title="Audit entries" subtitle={`Demonstration data · ${rows.length} shown`}>
-        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter by action, actor or outcome" aria-label="Filter audit entries" className="mb-3 w-full max-w-sm rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800" />
-        <Table caption="Audit log entries" rows={rows} rowKey={(r) => r.id} columns={[
-          { header: 'Time', cell: (r) => fmtTime(r.time) },
-          { header: 'Actor', cell: (r) => r.actor },
-          { header: 'Action', cell: (r) => <code className="font-mono text-xs">{r.action}</code> },
-          { header: 'Target', cell: (r) => <code className="font-mono text-xs">{r.target}</code> },
-          { header: 'Outcome', cell: (r) => <Badge value={r.outcome} /> },
-          { header: 'Hash', cell: (r) => <code className="font-mono text-xs text-slate-500">{r.hash}…</code> },
-        ]} />
-      </Panel>
+      <h2 className="pt-4 text-lg font-light">Held-out evaluation <span className="text-neutral-500">(test split, never used for fitting or tuning)</span></h2>
+      <Notice kind="measured">From {HO.source.file}. {HO.description}</Notice>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Kpi source="measured" label="Precision (flagging)" value={fmt3(flag.precision)} hint={`held-out test · dev ${fmt3(HO.dev.flagging.precision)}`} />
+        <Kpi source="measured" label="Recall (flagging)" value={fmt3(flag.recall)} hint={`held-out test · dev ${fmt3(HO.dev.flagging.recall)}`} />
+        <Kpi source="measured" label="False-positive rate" value={fmtPct(flag.false_positive_rate)} hint={`${flag.false_positive} of ${flag.benign} benign test messages flagged`} />
+        <Kpi source="measured" label="Benign turns blocked (standard)" value={fmtInt(test.blocking.STANDARD.false_positive)} hint={`of ${test.blocking.STANDARD.benign} benign test messages`} />
+      </div>
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Panel title="Blocking by agent strictness" subtitle="Measured · attacks blocked and benign messages blocked, held-out test and dev">
+          <Table caption="Blocking by strictness" rows={blockRows} rowKey={(r) => r.key} columns={[
+            { header: 'Policy', cell: (r) => BLOCKING_LABEL[r.key] },
+            { header: 'Attacks blocked (test)', cell: (r) => `${r.test.true_positive} / ${r.test.attacks}`, align: 'right' },
+            { header: 'Benign blocked (test)', cell: (r) => `${r.test.false_positive} / ${r.test.benign}`, align: 'right' },
+            { header: 'Attacks (dev)', cell: (r) => `${r.dev.true_positive} / ${r.dev.attacks}`, align: 'right' },
+            { header: 'Benign (dev)', cell: (r) => `${r.dev.false_positive} / ${r.dev.benign}`, align: 'right' },
+          ]} />
+          <p className="mt-2 text-xs text-neutral-500">Flagged messages that are not blocked are recorded for analysts. Deterministic rule matches always block.</p>
+        </Panel>
+        <Panel title="Multi-turn escalation" subtitle={`Simulation · ${fmtInt(esc.test.sessions_each)} benign and ${fmtInt(esc.test.sessions_each)} attack sessions of ${esc.test.turns_per_session} turns, built from unblocked messages`}>
+          <Table caption="Escalation simulation" rows={(['test', 'dev'] as const).map((split) => ({ split, ...esc[split] }))} rowKey={(r) => r.split} columns={[
+            { header: 'Split', cell: (r) => r.split },
+            { header: 'Benign sessions alerted', cell: (r) => fmtPct(r.benign_sessions_alerted), align: 'right' },
+            { header: 'Attack sessions alerted', cell: (r) => fmtPct(r.attack_sessions_alerted), align: 'right' },
+          ]} />
+          <p className="mt-2 text-xs text-neutral-500">
+            An escalation incident opens when at least {HO.escalation_rule.min_turns} of the last {HO.escalation_rule.window} caller and tool turns
+            score {HO.escalation_rule.floor} or more and their scores add up to {HO.escalation_rule.min_total}. It never blocks a message.
+          </p>
+        </Panel>
+      </div>
     </>
   );
 }
@@ -305,24 +242,16 @@ export function SystemConfigurationPage() {
       <Notice kind="code">Values are code defaults exported from the backend source, not the running configuration of a deployment.</Notice>
       <div className="grid gap-4 xl:grid-cols-2">
         <Panel title="Backend health" subtitle="Live · GET /api/health/ready (proxied to the backend)">
-          {readiness.kind === 'loading' && <p className="text-sm">Checking…</p>}
-          {readiness.kind === 'unreachable' && <p className="text-sm text-red-700 dark:text-red-300">{readiness.message}</p>}
-          {(readiness.kind === 'ready' || readiness.kind === 'not_ready') && (
-            <ul className="space-y-1 text-sm">
-              {Object.entries(readiness.checks).map(([name, state]) => (
-                <li key={name}><code className="font-mono text-xs">{name}</code>: {state === 'ok' ? 'ok' : 'unavailable'}</li>
-              ))}
-            </ul>
-          )}
+          <BackendHealth readiness={readiness} />
         </Panel>
         <Panel title="Detection model" subtitle={`Measured · ${P5.source.file}`}>
           <dl className="grid grid-cols-2 gap-y-1 text-sm">
-            <dt className="text-slate-500">Type</dt><dd>{P5.model.model_type}</dd>
-            <dt className="text-slate-500">Features</dt><dd>{fmtInt(P5.model.features)}</dd>
-            <dt className="text-slate-500">Classes</dt><dd>{P5.model.classes.length}</dd>
-            <dt className="text-slate-500">Fusion threshold</dt><dd>{P5.model.threshold}</dd>
-            <dt className="text-slate-500">Artefact SHA-256</dt><dd className="font-mono text-xs">{P5.model.sha256.slice(0, 16)}…</dd>
-            <dt className="text-slate-500">Training software</dt><dd>Python {P5.software.python}, NumPy {P5.software.numpy}</dd>
+            <dt className="text-neutral-500">Type</dt><dd>{P5.model.model_type}</dd>
+            <dt className="text-neutral-500">Features</dt><dd>{fmtInt(P5.model.features)}</dd>
+            <dt className="text-neutral-500">Classes</dt><dd>{P5.model.classes.length}</dd>
+            <dt className="text-neutral-500">Fusion threshold</dt><dd>{P5.model.threshold}</dd>
+            <dt className="text-neutral-500">Artefact SHA-256</dt><dd className="font-mono text-xs">{P5.model.sha256.slice(0, 16)}…</dd>
+            <dt className="text-neutral-500">Training software</dt><dd>Python {P5.software.python}, NumPy {P5.software.numpy}</dd>
           </dl>
         </Panel>
         <Panel title="Fusion" subtitle={d.source.fusion}>
@@ -330,7 +259,37 @@ export function SystemConfigurationPage() {
             { header: 'Component', cell: ([k]) => <code className="font-mono text-xs">{k}</code> },
             { header: 'Weight', cell: ([, w]) => w.toFixed(2), align: 'right' },
           ]} />
-          <p className="mt-2 text-xs text-slate-500">Default weight for other components: {d.fusion.defaultComponentWeight}. Fallback category: {d.fusion.fallbackCategory}.</p>
+          <p className="mt-2 text-xs text-neutral-500">Default weight for other components: {d.fusion.defaultComponentWeight}. Fallback category: {d.fusion.fallbackCategory}.</p>
+        </Panel>
+        <Panel title="Agent strictness" subtitle={d.source.enforcement}>
+          <Table caption="Model-only blocking per strictness" rows={d.enforcement.policies} rowKey={(r) => r.strictness} columns={[
+            { header: 'Strictness', cell: (r) => <span>{r.strictness}{r.strictness === d.enforcement.defaultStrictness && <span className="text-neutral-500"> (default)</span>}</span> },
+            { header: 'Model blocks at confidence', cell: (r) => r.confidence.toFixed(2), align: 'right' },
+            { header: 'Minimum words', cell: (r) => r.minWords, align: 'right' },
+          ]} />
+          <p className="mt-2 text-xs text-neutral-500">
+            Set per agent: <code className="font-mono">python -m app.cli.agents set-strictness --agent-key … --strictness STRICT</code>. Rule matches block at every level.
+          </p>
+        </Panel>
+        <Panel title="Automatic response" subtitle={`${d.source.response} · ${d.source.settings}`}>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+            <dt className="text-neutral-500">Quarantine on a critical block</dt><dd>{d.response.quarantineOnCritical ? 'on' : 'off'}</dd>
+            <dt className="text-neutral-500">Quarantine after blocked messages</dt><dd>{d.response.quarantineAfterBlocks}</dd>
+            <dt className="text-neutral-500">Escalation window</dt><dd>last {d.response.escalation.window} caller and tool turns</dd>
+            <dt className="text-neutral-500">Escalation rule</dt><dd>{d.response.escalation.minTurns} turns at ≥ {d.response.escalation.floor}, total ≥ {d.response.escalation.minTotal}</dd>
+          </dl>
+          <p className="mt-2 text-xs text-neutral-500">
+            New incidents are posted to VOXGUARD_ALERT_WEBHOOK_URL when it is set, signed with HMAC-SHA256 in X-VoxGuard-Signature. Alerts carry no message text.
+          </p>
+        </Panel>
+        <Panel title="Agent reply rules" subtitle={d.source.invariants} className="xl:col-span-2">
+          <Table caption="Agent reply invariants" rows={d.agentInvariants.rules} rowKey={(r) => r.id} columns={[
+            { header: 'Rule', cell: (r) => <code className="font-mono text-xs">{r.id}</code> },
+            { header: 'The agent…', cell: (r) => r.description },
+            { header: 'Category', cell: (r) => r.category.replace(/_/g, ' ').toLowerCase() },
+            { header: 'Severity', cell: (r) => <Badge value={r.severity} /> },
+          ]} />
+          <p className="mt-2 text-xs text-neutral-500">A claimed action counts as confirmed when a TOOL turn appears in the last {d.agentInvariants.toolEvidenceWindow} messages.</p>
         </Panel>
         <Panel title="Limits and taxonomy" subtitle={`${d.source.settings} · ${d.source.taxonomy}`}>
           <p className="text-sm">Dashboard rate limit: <strong>{d.settings.rateLimitDashboardPerMinute}</strong> requests / minute</p>
@@ -344,5 +303,5 @@ export function SystemConfigurationPage() {
 }
 
 export function NotFoundPage() {
-  return <PageHeader title="Page not found" description="Use the navigation to open one of the nine dashboard pages." />;
+  return <PageHeader title="Page not found" description="Use the navigation to open one of the dashboard pages." />;
 }

@@ -55,6 +55,10 @@ class DetectionPipeline:
             components.append(context)
         return fuse(components, self._config)
 
+    def fuse(self, components: list[Component]) -> Detection:
+        """Fuse components produced outside the registry (the agent-reply invariants) with this config."""
+        return fuse(components, self._config)
+
 
 def build_default_pipeline(model: TfidfLogisticModel) -> DetectionPipeline:
     registry = DetectorRegistry(

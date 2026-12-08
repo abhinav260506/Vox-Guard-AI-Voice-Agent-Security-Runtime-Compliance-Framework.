@@ -35,19 +35,24 @@ export function useReadiness(): Readiness {
 
 function ApiPill({ state }: { state: Readiness }) {
   const map = {
-    loading: ['Checking API…', 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'],
-    ready: ['API ready', 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200'],
-    not_ready: ['API not ready', 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200'],
-    unreachable: ['API unreachable', 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-200'],
+    loading: ['Checking API…', 'bg-neutral-400'],
+    ready: ['API ready', 'bg-emerald-400'],
+    not_ready: ['API not ready', 'bg-amber-400'],
+    unreachable: ['API unreachable', 'bg-red-500'],
   } as const;
-  const [text, cls] = map[state.kind];
+  const [text, dot] = map[state.kind];
   const title = state.kind === 'unreachable' ? state.message : 'GET /health/ready';
   return (
-    <span role="status" title={title} className={`rounded-full px-3 py-1 text-xs font-semibold ${cls}`}>
-      <span aria-hidden="true">● </span>{text}
+    <span role="status" title={title} className="inline-flex items-center gap-2 rounded-full border border-neutral-200 px-3 py-1.5 text-xs text-neutral-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-neutral-300">
+      <span aria-hidden="true" className={`h-2 w-2 rounded-full ${dot} ${state.kind === 'ready' ? 'shadow-[0_0_8px_2px_rgba(52,211,153,0.5)]' : ''}`} />{text}
     </span>
   );
 }
+
+const SHORT_LABEL: Record<string, string> = {
+  overview: 'Overview', playground: 'Playground', live: 'Live', threats: 'Threats', injection: 'Injection', privacy: 'Privacy',
+  policies: 'Policies', incidents: 'Cases', audit: 'Audit', config: 'System',
+};
 
 function ThemeSelect() {
   const [preference, setPreference] = useState<ThemePreference>(() => readThemePreference(window.localStorage));
@@ -60,8 +65,8 @@ function ThemeSelect() {
     return () => media.removeEventListener('change', onChange);
   }, [preference]);
   return (
-    <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
-      Theme
+    <label className="flex items-center gap-2 text-xs text-neutral-500">
+      <span className="sr-only">Theme</span>
       <select
         value={preference}
         onChange={(e) => {
@@ -69,7 +74,8 @@ function ThemeSelect() {
           writeThemePreference(window.localStorage, next);
           setPreference(next);
         }}
-        className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+        aria-label="Theme"
+        className="rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-xs text-neutral-800 dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-200"
       >
         <option value="system">System</option>
         <option value="dark">Dark</option>
@@ -82,43 +88,46 @@ function ThemeSelect() {
 export function AppShell() {
   const readiness = useReadiness();
   return (
-    <div className="min-h-screen md:flex">
-      <aside className="border-b border-slate-200 bg-white md:fixed md:inset-y-0 md:w-64 md:border-b-0 md:border-r dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center gap-3 px-4 py-4">
-          <span aria-hidden="true" className="grid h-9 w-9 place-items-center rounded-lg bg-sky-600 font-bold text-white">V</span>
-          <div>
-            <p className="font-semibold leading-tight">VoxGuard</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Voice agent SOC console</p>
+    <div className="min-h-screen">
+      <header className="sticky top-0 z-20 border-b border-neutral-200 bg-neutral-100/80 backdrop-blur-xl dark:border-white/[0.06] dark:bg-black/60">
+        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-3 px-4 py-3 sm:px-6 lg:flex-nowrap lg:px-8">
+          <div className="flex items-center gap-3">
+            <span aria-hidden="true" className="grid h-9 w-9 place-items-center rounded-xl bg-neutral-900 text-lg font-black text-white dark:bg-white dark:text-black">V</span>
+            <div className="leading-tight">
+              <p className="text-sm font-semibold tracking-wide">VOXGUARD</p>
+              <p className="text-[11px] text-neutral-500">Voice agent SOC</p>
+            </div>
+          </div>
+          <nav aria-label="Primary" className="vg-noscroll order-3 w-full overflow-x-auto lg:order-none lg:mx-auto lg:w-auto">
+            <div className="flex w-max gap-1 rounded-full border border-neutral-200 bg-white p-1 dark:border-white/[0.08] dark:bg-white/[0.03]">
+              {NAV_ITEMS.map((item) => (
+                <NavLink
+                  key={item.key}
+                  to={item.path}
+                  end={item.path === '/'}
+                  title={item.label}
+                  className={({ isActive }) =>
+                    `whitespace-nowrap rounded-full px-4 py-1.5 text-[13px] transition ${
+                      isActive
+                        ? 'bg-neutral-900 font-medium text-white shadow dark:bg-white dark:text-black'
+                        : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'
+                    }`
+                  }
+                >
+                  {SHORT_LABEL[item.key]}
+                </NavLink>
+              ))}
+            </div>
+          </nav>
+          <div className="ml-auto flex items-center gap-2 lg:ml-0">
+            <ApiPill state={readiness} />
+            <ThemeSelect />
           </div>
         </div>
-        <nav aria-label="Primary" className="flex gap-1 overflow-x-auto px-2 pb-3 md:flex-col md:overflow-visible md:px-3">
-          {NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.key}
-              to={item.path}
-              end={item.path === '/'}
-              className={({ isActive }) =>
-                `whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium ${
-                  isActive
-                    ? 'bg-sky-600 text-white'
-                    : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-                }`
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
-      </aside>
-      <div className="flex min-h-screen flex-1 flex-col md:ml-64">
-        <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-100/90 px-4 py-3 backdrop-blur sm:px-6 dark:border-slate-800 dark:bg-slate-950/90">
-          <ApiPill state={readiness} />
-          <ThemeSelect />
-        </header>
-        <main className="flex-1 space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-          <Outlet context={readiness} />
-        </main>
-      </div>
+      </header>
+      <main className="mx-auto max-w-[1600px] space-y-5 px-4 py-6 sm:px-6 lg:px-8">
+        <Outlet context={readiness} />
+      </main>
     </div>
   );
 }

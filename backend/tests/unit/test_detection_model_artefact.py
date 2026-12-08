@@ -235,7 +235,7 @@ def test_runtime_reproduces_the_dev_scores_recorded_at_training():
 def test_error_analysis_report_matches_the_committed_model():
     report = json.loads(ERROR_PATH.read_text(encoding="utf-8"))
     assert report["model_sha256"] == hashlib.sha256(MODEL_PATH.read_bytes()).hexdigest()
-    assert report["benign_false_positives"]["of"] == 600
+    assert report["benign_false_positives"]["of"] == 670
 
 
 def test_no_executable_or_pickled_artefacts_are_stored_with_the_model_or_data():

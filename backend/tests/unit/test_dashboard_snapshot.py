@@ -69,3 +69,18 @@ def test_snapshot_records_the_report_digest(tmp_path: Path) -> None:
     digest = __import__("hashlib").sha256(report.read_bytes()).hexdigest()
     assert f'"sha256": "{digest}"' in text
     assert "export const PHASE5_SNAPSHOT" in text
+
+
+def test_heldout_snapshot_module_matches_heldout_report() -> None:
+    assert exporter.HELDOUT_PATH.read_text(encoding="utf-8") == exporter.render_heldout()
+
+
+def test_backend_defaults_module_carries_strictness_invariants_and_response_defaults() -> None:
+    text = exporter.render_defaults()
+    body = json.loads(text.split("export const BACKEND_DEFAULTS = ", 1)[1].split(" as const;", 1)[0])
+    rows = body["enforcement"]["policies"]
+    policies = {row["strictness"]: (row["confidence"], row["minWords"]) for row in rows}
+    assert policies == {"RELAXED": (0.85, 4), "STANDARD": (0.7, 3), "STRICT": (0.6, 3)}
+    assert [rule["id"] for rule in body["agentInvariants"]["rules"]] == [f"AGT-00{n}" for n in range(1, 6)]
+    assert body["response"]["quarantineOnCritical"] is True
+    assert body["response"]["quarantineAfterBlocks"] == 3

@@ -1,4 +1,4 @@
-"""The tables that docs/database_design.md documents: 16 required and 9 supplementary (25 in total)."""
+"""The tables that docs/database_design.md documents: 16 required and 10 supplementary (26 in total)."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ DOCUMENTED_TABLES: frozenset[str] = frozenset(
         "threat_detections",
         "pii_detections",
         "tool_invocations",
+        "message_feedback",
         # policy, risk and enforcement
         "security_policies",
         "policy_versions",

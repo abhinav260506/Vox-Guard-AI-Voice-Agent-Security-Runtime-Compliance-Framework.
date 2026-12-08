@@ -28,6 +28,11 @@ Read before changing behaviour: `docs/architecture.md`, `docs/security_invariant
 Commands are added here as each phase lands. Only commands that have been run are listed.
 
 - Traceability (documentation): `backend\.venv\Scripts\python.exe scripts\verify_traceability.py`
+- Lint (run from `backend`, so the project config applies): `.venv\Scripts\python.exe -m ruff check . ..\scripts ..\clients`
+- Unit tests (from `backend`): `.venv\Scripts\python.exe -m pytest tests/unit -q`
+- Dashboard data drift: `backend\.venv\Scripts\python.exe scripts\export_dashboard_snapshot.py --check`, and the same for `export_probe_results.py` and `generate_datasets.py`
+- Held-out evaluation: `backend\.venv\Scripts\python.exe scripts\evaluate_heldout.py`
+- In-process latency: `backend\.venv\Scripts\python.exe scripts\load_test.py`
 
 ## Layout
 

@@ -30,8 +30,8 @@ def test_only_the_train_and_dev_splits_can_be_read():
 
 
 def test_split_sizes_match_the_generator():
-    assert len(load_split("train")) == 3980
-    assert len(load_split("dev")) == 1230
+    assert len(load_split("train")) == 4100
+    assert len(load_split("dev")) == 1300
 
 
 def test_train_and_dev_share_no_message():

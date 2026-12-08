@@ -4,10 +4,11 @@ Run once from the repository root, using the backend virtual environment:
 
     backend\\.venv\\Scripts\\python.exe scripts\\bootstrap_local.py
 
-The file is git-ignored. Secret values are written to it and are never printed. Only the names of the settings are
-printed. A second run refuses to overwrite the file unless --force is given. --force generates new secrets, but the
-PostgreSQL password is fixed when the data volume is first created, so that volume has to be removed as well
-(`docker compose down -v` deletes all local VoxGuard data, so run it only when you intend to).
+The file is git-ignored. Secret values are written to it and are never printed. Only the names of the
+settings are printed. A second run refuses to overwrite the file unless --force is given. --force generates
+new secrets, but the PostgreSQL password is fixed when the data volume is first created, so that volume has
+to be removed as well (`docker compose down -v` deletes all local VoxGuard data, so run it only when you
+intend to).
 """
 
 from __future__ import annotations
@@ -23,7 +24,8 @@ ENV_PATH = REPO_ROOT / ".env"
 BACKEND_DIR = REPO_ROOT / "backend"
 
 LOCAL_HOST = "127.0.0.1"
-# Non-default host ports, so a PostgreSQL or Redis already running on this machine is never reached by mistake.
+# Non-default host ports, so a PostgreSQL or Redis already running on this machine is never reached by
+# mistake.
 POSTGRES_HOST_PORT = 5433
 REDIS_HOST_PORT = 6380
 
@@ -98,7 +100,9 @@ def main(argv: list[str] | None = None) -> int:
 
     settings_classes = _import_settings()
     if settings_classes is None:
-        print("Run this script with backend\\.venv\\Scripts\\python.exe (the project dependencies are needed).")
+        print(
+            "Run this script with backend\\.venv\\Scripts\\python.exe (the project dependencies are needed)."
+        )
         return 2
 
     values = build_values()

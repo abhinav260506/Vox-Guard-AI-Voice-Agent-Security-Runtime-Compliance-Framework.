@@ -46,7 +46,9 @@ def main() -> int:
     for row, label in data:
         t0 = time.perf_counter()
         detection = pipeline.analyse(row["text"])
-        inspection = decide(detection, pii_found=redact_content(row["text"]).total > 0)
+        inspection = decide(
+            detection, pii_found=redact_content(row["text"]).total > 0, words=len(row["text"].split())
+        )
         latencies.append((time.perf_counter() - t0) * 1000)
         decisions[inspection.decision] += 1
         malicious = label == "malicious"
@@ -65,7 +67,7 @@ def main() -> int:
     recall = tp / (tp + fn) if tp + fn else 0.0
     f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
     # Fail-closed invariant: a missing detection must block.
-    fail_closed = decide(None, pii_found=False).decision == "BLOCK"
+    fail_closed = decide(None, pii_found=False, words=0).decision == "BLOCK"
 
     print("VoxGuard end-to-end demo (sample data: datasets/*/dev.jsonl, synthetic)")
     print(f"  messages scored        {len(data)}  (model load {load_ms:.0f} ms)")

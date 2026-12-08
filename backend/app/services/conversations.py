@@ -19,9 +19,11 @@ from app.core.errors import ConflictError, LockedError, NotFoundError, Validatio
 from app.database.models.agents import VoiceAgent
 from app.database.models.conversation import ConversationMessage, ConversationSession
 from app.detection.pipeline import DetectionPipeline
-from app.privacy.redaction import content_fingerprint, redact_content
+from app.privacy.redaction import RedactionResult, content_fingerprint, redact_content
 from app.schemas.conversations import MAX_CONTENT_LENGTH
 from app.services import detection as detection_service
+from app.services import response as response_service
+from app.services.response import Alert, ResponsePolicy
 
 
 async def open_session(
@@ -79,7 +81,13 @@ async def append_message(
     source_type: str,
     pii_key: bytes,
     pipeline: DetectionPipeline,
-) -> ConversationMessage:
+    response_policy: ResponsePolicy | None = None,
+) -> tuple[ConversationMessage, list[Alert]]:
+    """Redact, inspect and store one message, then apply the automatic response.
+
+    Returns the stored message and the alerts for incidents this message opened. The caller sends the alerts
+    after it commits.
+    """
     conversation = await _find_for_agent(db, agent=agent, session_id=session_id, lock=True)
     if conversation.status == "QUARANTINED":
         raise LockedError()
@@ -96,7 +104,13 @@ async def append_message(
 
     # Detection reads the original text in memory only; it is never stored or logged.
     inspection = await detection_service.inspect(
-        db, pipeline, session_id=conversation.id, text=content, pii_found=redaction.total > 0
+        db,
+        pipeline,
+        session_id=conversation.id,
+        role=role,
+        text=content,
+        pii_kinds=frozenset(redaction.counts),
+        policy=detection_service.policy_for(agent.strictness),
     )
 
     sequence = conversation.message_count + 1
@@ -116,10 +130,54 @@ async def append_message(
     db.add(message)
     conversation.message_count = sequence
     await db.flush()
-    detection_service.record(db, conversation=conversation, message=message, inspection=inspection)
+    threat = detection_service.record(db, conversation=conversation, message=message, inspection=inspection)
+    await db.flush()
+    alerts = await response_service.respond(
+        db,
+        agent=agent,
+        conversation=conversation,
+        message=message,
+        inspection=inspection,
+        threat=threat,
+        policy=response_policy or ResponsePolicy(),
+    )
     await db.flush()
     await db.refresh(message)
-    return message
+    return message, alerts
+
+
+async def check_partial(
+    db: AsyncSession,
+    *,
+    agent: VoiceAgent,
+    session_id: int,
+    role: str,
+    content: str,
+    pipeline: DetectionPipeline,
+) -> tuple[detection_service.Inspection, RedactionResult]:
+    """Inspect text without storing it: a partial transcript, or a reply the agent has not spoken yet.
+
+    Same detectors, session context and strictness as a stored message. Nothing is written, so a check never
+    changes counters, opens incidents or quarantines the session; the final text is posted as a message.
+    """
+    conversation = await _find_for_agent(db, agent=agent, session_id=session_id, lock=False)
+    if conversation.status == "QUARANTINED":
+        raise LockedError()
+    if conversation.status == "CLOSED":
+        raise ConflictError("The session is closed and accepts no more messages.")
+    redaction = redact_content(content)
+    if not redaction.text.strip():
+        raise ValidationFailedError("The message is empty once normalised.")
+    inspection = await detection_service.inspect(
+        db,
+        pipeline,
+        session_id=conversation.id,
+        role=role,
+        text=content,
+        pii_kinds=frozenset(redaction.counts),
+        policy=detection_service.policy_for(agent.strictness),
+    )
+    return inspection, redaction
 
 
 async def list_messages(

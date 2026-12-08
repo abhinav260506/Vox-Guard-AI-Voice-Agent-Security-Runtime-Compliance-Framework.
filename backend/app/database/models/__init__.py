@@ -10,6 +10,7 @@ from app.database.models import (  # noqa: F401  (imported for their effect on B
     detection,
     enforcement,
     evaluation,
+    feedback,
     identity,
     incidents,
     siem,

@@ -155,10 +155,22 @@ class ClassifierDetector:
             views.append(("base64", text.base64))
         scored: list[tuple[float, str, str]] = []
         for view_name, view_text in views:
+            # A view with no word the model was trained on carries no evidence. Scoring it would return the
+            # class priors alone, and with nine threat classes against one benign class that read every
+            # unfamiliar short reply ("yep", "noted") as an attack. The classifier abstains on such a view.
+            if not self._model.vectorise(view_text):
+                continue
             scores = self._model.class_scores(view_text)
             value = min(1.0, max(0.0, 1.0 - scores[BENIGN]))
             top = max(THREAT_CATEGORIES, key=lambda name: scores[name])
             scored.append((value, top, view_name))
+        if not scored:
+            return Component(
+                name=self.name,
+                value=0.0,
+                mode=MODEL_TYPE,
+                explanation="no word of the message is in the vocabulary; the classifier abstains",
+            )
         value, top, view_name = max(scored, key=lambda item: item[0])
         return Component(
             name=self.name,

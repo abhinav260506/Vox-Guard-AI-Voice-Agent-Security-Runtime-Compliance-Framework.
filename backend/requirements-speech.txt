@@ -1,0 +1,19 @@
+# Optional speech-to-text (ADR-008). Install on top of requirements.lock.txt:
+#   .venv\Scripts\python.exe -m pip install -r requirements-speech.txt
+# then set VOXGUARD_SPEECH_ENABLED=true. The Whisper "base" model (about 145 MB) is downloaded from
+# Hugging Face on the first audio request. Versions pinned as installed and tested on 2026-12-06
+# (Python 3.12.10, Windows). Not hash-locked yet, unlike requirements.lock.txt.
+faster-whisper==1.2.1
+av==19.0.2
+ctranslate2==4.9.2
+flatbuffers==25.12.19
+fsspec==2026.9.0
+hf-xet==1.8.0
+httpcore2==2.18.0
+httpx2==2.18.0
+huggingface_hub==2.6.0
+onnxruntime==1.32.0
+protobuf==7.36.2
+tokenizers==0.23.3
+tqdm==4.70.1
+truststore==0.10.5

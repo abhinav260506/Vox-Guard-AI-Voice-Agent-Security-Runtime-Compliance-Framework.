@@ -54,7 +54,7 @@ def hmac_key_of(app: FastAPI) -> bytes:
 
 
 async def register_agent(
-    app: FastAPI, *, agent_cleanup: list[int], channel: str = "TEXT"
+    app: FastAPI, *, agent_cleanup: list[int], channel: str = "TEXT", strictness: str = "STANDARD"
 ) -> RegisteredAgent:
     agent_key = f"test-{uuid4().hex[:12]}"
     async with app.state.session_factory() as session:
@@ -63,6 +63,7 @@ async def register_agent(
             agent_key=agent_key,
             name="Integration test agent",
             channel=channel,
+            strictness=strictness,
             hmac_key=hmac_key_of(app),
         )
         await session.commit()
@@ -91,6 +92,10 @@ async def delete_agent_rows(engine: AsyncEngine, agent_ids: list[int]) -> None:
         return
     params = {"ids": agent_ids}
     async with engine.begin() as connection:
+        # Incidents keep a SET NULL reference to sessions and agents, so they are removed explicitly.
+        await connection.execute(
+            text("DELETE FROM security_incidents WHERE agent_id = ANY(CAST(:ids AS bigint[]))"), params
+        )
         await connection.execute(
             text(
                 "DELETE FROM conversation_messages WHERE session_id IN ("

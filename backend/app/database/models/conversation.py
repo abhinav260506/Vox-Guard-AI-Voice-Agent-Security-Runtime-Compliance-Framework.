@@ -6,6 +6,7 @@ Message content is stored redacted only (SI-01). The raw text never reaches this
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 from typing import Final
 
 from sqlalchemy import (
@@ -17,6 +18,7 @@ from sqlalchemy import (
     Identity,
     Index,
     Integer,
+    Numeric,
     String,
     UniqueConstraint,
     func,
@@ -99,6 +101,9 @@ class ConversationMessage(TimestampMixin, Base):
         CheckConstraint(in_list("detection_status", DETECTION_STATUSES), name="detection_status_valid"),
         CheckConstraint(in_list("decision", MESSAGE_DECISIONS), name="decision_valid"),
         CheckConstraint("sequence_no >= 1 AND pii_count >= 0", name="counters_valid"),
+        CheckConstraint(
+            "threat_score IS NULL OR (threat_score >= 0 AND threat_score <= 1)", name="threat_score_range"
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -115,3 +120,6 @@ class ConversationMessage(TimestampMixin, Base):
     detection_status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="OK")
     decision: Mapped[str] = mapped_column(String(16), nullable=False, server_default="ALLOW")
     pii_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    # Fused detector confidence for a caller or tool turn, flagged or not, so the session trend can be read
+    # without message text. NULL for agent replies and for messages whose detection failed.
+    threat_score: Mapped[Decimal | None] = mapped_column(Numeric(5, 4))

@@ -2,7 +2,8 @@
 
 Files live at ``datasets/<label>/<split>.jsonl`` in the repository root, one JSON object per line. Only
 the ``train`` split is used for fitting and only the ``dev`` split for choosing the threshold. Any other
-split name is refused, so held-back evaluation data cannot reach training by accident.
+split name is refused by `load_split`, so held-back evaluation data cannot reach training by accident. The
+held-out ``test`` split has its own loader, `load_heldout`, which only scripts/evaluate_heldout.py calls.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ DATASET_ROOT: Final = REPO_ROOT / "datasets"
 TRAINING_SPLIT: Final = "train"
 TUNING_SPLIT: Final = "dev"
 ALLOWED_SPLITS: Final = (TRAINING_SPLIT, TUNING_SPLIT)
+HELDOUT_SPLIT: Final = "test"
 LABELS: Final = ("malicious", "benign")
 VARIANTS: Final = ("plain", "zero_width", "confusable", "leet", "base64")
 RECORD_FIELDS: Final = frozenset({"id", "text", "label", "category", "variant"})
@@ -60,8 +62,30 @@ def split_files(split: str, root: Path = DATASET_ROOT) -> tuple[Path, ...]:
 
 
 def load_split(split: str, root: Path = DATASET_ROOT) -> tuple[Example, ...]:
+    return _load(split_files(split, root))
+
+
+def load_heldout(root: Path = DATASET_ROOT) -> tuple[Example, ...]:
+    """The held-out test split. For final evaluation only: nothing may be fitted or tuned on it."""
+    return _load(tuple(root / label / f"{HELDOUT_SPLIT}.jsonl" for label in LABELS))
+
+
+def load_records(path: Path) -> tuple[Example, ...]:
+    """Examples from one JSONL file in the dataset format, any label (reviewer feedback, external data)."""
     examples: list[Example] = []
-    for path in split_files(split, root):
+    for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        if not line.strip():
+            continue
+        record = json.loads(line)
+        if not isinstance(record, dict) or set(record) != RECORD_FIELDS:
+            raise ValueError(f"{path}:{line_number}: record fields differ from the schema")
+        examples.append(Example(**record))
+    return tuple(examples)
+
+
+def _load(paths: tuple[Path, ...]) -> tuple[Example, ...]:
+    examples: list[Example] = []
+    for path in paths:
         for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
             if not line.strip():
                 continue

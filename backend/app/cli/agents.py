@@ -3,6 +3,7 @@
 Run from the backend folder with the project virtual environment:
 
     python -m app.cli.agents create --agent-key bank-voice-1 --name "Bank voice agent" --channel VOICE
+    python -m app.cli.agents set-strictness --agent-key bank-voice-1 --strictness STRICT
 
 A new key is printed once, on standard output. It is never stored or logged, so store it at once.
 Rotating a key replaces it immediately, so the old key stops working. Disabling an agent stops it from
@@ -22,7 +23,7 @@ from pydantic import ValidationError
 
 from app.core.config import ConfigurationError, Settings, get_settings
 from app.core.errors import AppError
-from app.database.models.agents import AGENT_PROFILES, CHANNELS
+from app.database.models.agents import AGENT_PROFILES, CHANNELS, STRICTNESS_LEVELS
 from app.database.session import build_engine, build_session_factory
 from app.services import agents as agent_service
 
@@ -41,12 +42,22 @@ def build_parser() -> argparse.ArgumentParser:
     create.add_argument("--name", required=True, help="Display name, up to 120 characters.")
     create.add_argument("--channel", required=True, choices=CHANNELS)
     create.add_argument("--profile", default="EXTERNAL", choices=AGENT_PROFILES)
+    create.add_argument(
+        "--strictness",
+        default="STANDARD",
+        choices=STRICTNESS_LEVELS,
+        help="How readily the model alone blocks this agent's traffic. STRICT suits banking agents.",
+    )
 
     rotate = commands.add_parser("rotate", help="Replace an agent's API key. The old key stops working.")
     rotate.add_argument("--agent-key", required=True)
 
     disable = commands.add_parser("disable", help="Stop an agent from authenticating.")
     disable.add_argument("--agent-key", required=True)
+
+    strictness = commands.add_parser("set-strictness", help="Change how readily the model alone blocks.")
+    strictness.add_argument("--agent-key", required=True)
+    strictness.add_argument("--strictness", required=True, choices=STRICTNESS_LEVELS)
     return parser
 
 
@@ -63,6 +74,7 @@ async def run(argv: Sequence[str], settings: Settings) -> int:
                     name=args.name,
                     channel=args.channel,
                     profile=args.profile,
+                    strictness=args.strictness,
                     hmac_key=hmac_key,
                 )
                 await session.commit()
@@ -75,6 +87,12 @@ async def run(argv: Sequence[str], settings: Settings) -> int:
                 await session.commit()
                 print(api_key)
                 print("Key rotated. The previous key no longer works.", file=sys.stderr)
+            elif args.command == "set-strictness":
+                await agent_service.set_strictness(
+                    session, agent_key=args.agent_key, strictness=args.strictness
+                )
+                await session.commit()
+                print(f"Strictness set to {args.strictness}.", file=sys.stderr)
             else:
                 await agent_service.disable_agent(session, agent_key=args.agent_key)
                 await session.commit()
