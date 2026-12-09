@@ -6,7 +6,6 @@ This is the planned layout. It follows the brief and adds a small number of fold
 VoxGuard/
 ├── .env.example                    template with placeholders only (no secrets)
 ├── .gitignore
-├── CLAUDE.md                       project conventions for Claude Code
 ├── README.md                       what is implemented, tested, and not
 ├── backend/
 │   ├── main.py                     ASGI entry point: exposes `app`

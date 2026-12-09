@@ -9,7 +9,7 @@ Status values: `not started`, `in progress`, `partly done`, `done`.
 | Phase | Name | Status | Verification that must run | Evidence |
 |-------|------|--------|----------------------------|----------|
 | 0 | Architecture, threat model, invariants, schema, plan, risks | done | `scripts/verify_traceability.py` (documentation mode) exits 0 | `docs/` (8 design documents) |
-| 1 | Requirements and architecture (traceability) | done | Documentation check passes; 6 negative tests in `backend/tests/unit/test_traceability.py` pass; strict mode reports 15 problems by design until Phase 8 | `docs/requirements_traceability.md`, `CLAUDE.md`, `.gitignore`, `.env.example`, `README.md`. Environment check: Node.js 22.11.0 present; `psql` not on PATH, so PostgreSQL runs in Docker; Python 3.12.10 base install lacks its pip wheel, so the venv is built with `uv` |
+| 1 | Requirements and architecture (traceability) | done | Documentation check passes; 6 negative tests in `backend/tests/unit/test_traceability.py` pass; strict mode reports 15 problems by design until Phase 8 | `docs/requirements_traceability.md`, `.gitignore`, `.env.example`, `README.md`. Environment check: Node.js 22.11.0 present; `psql` not on PATH, so PostgreSQL runs in Docker; Python 3.12.10 base install lacks its pip wheel, so the venv is built with `uv` |
 | 2 | Repository and backend setup | done | `ruff check` clean; 40 unit tests pass; `uvicorn` run on Windows: `/health/live` returns 200 with security headers, `/docs` hidden, no secret in logs; `git init` run locally, no commit | `backend/` (settings, JSON logging with redaction, error handlers, middleware, factory, pinned `requirements*.txt`, `requirements.lock.txt`) |
 | 3 | Database design and migrations | done | `alembic upgrade head`, `alembic downgrade base`, `alembic upgrade head`, `alembic check`; 31 integration tests; 49 unit tests; `ruff check` clean | `backend/app/database/`, `backend/migrations/versions/0001_initial_schema.py`, `backend/tests/`, `docs/phase_report.md` (Phase 3 section) |
 | 4 | Conversation ingestion | partly done | Integration tests for sessions, messages, auth and validation | 183 tests pass (109 unit, 74 integration) and `ruff check` is clean, 2026-12-06. Code: `backend/app/api/routes/sessions.py`, `backend/app/services/` (conversations, agents, credentials, rate_limit, speech), `backend/app/cli/agents.py`. Missing: real faster-whisper transcription (package not installed; REQ-01). See the Phase 4 section of `docs/phase_report.md` |
@@ -48,7 +48,7 @@ These additions cover parts of later phases. No phase status above was changed, 
 - Exit: all eight files exist; the invariant IDs INV-01 to INV-08 match across the invariants document, the threat model and this plan.
 
 ### Phase 1: requirements and architecture
-- Deliverables: requirements traceability matrix (requirement to phase to file to test), `scripts/verify_traceability.py` that checks invariant IDs and requirement IDs across docs, Rego and tests, `CLAUDE.md`, `.gitignore`, `.env.example`, and an initial `README.md`.
+- Deliverables: requirements traceability matrix (requirement to phase to file to test), `scripts/verify_traceability.py` that checks invariant IDs and requirement IDs across docs, Rego and tests, `.gitignore`, `.env.example`, and an initial `README.md`.
 - Exit: the script exits 0 and detects a deliberately broken reference in a self-test.
 
 ### Phase 2: repository and backend setup
